@@ -48,7 +48,7 @@ class CaseController extends Controller
             ->when(is_string($branch) && $branch !== '' && $actor->isType(UserType::Admin), fn (Builder $query) => $query->where('branch_id', $branch))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('reference', strtoupper($search))
-                ->orWhereHas('entry', fn (Builder $query) => $query->where('utr_normalized', Transaction::normaliseUtr($search)))
+                ->orWhereHas('entry', fn (Builder $query) => $query->where(fn (Builder $query) => Transaction::orWhereUtrContains($query, 'utr_normalized', $search)))
                 ->orWhereHas('transaction', fn (Builder $query) => $query->where('reference', strtoupper($search)))));
         $period = Period::fromRequest($request);
         // The period (Today by default): open cases by when they were

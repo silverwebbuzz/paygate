@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { PgButton } from '@/components/pg/button';
 import { SwitchField } from '@/components/pg/switch-field';
+import { previewRequestSound } from '@/hooks/use-request-sound';
 import { update } from '@/routes/notifications';
 import { edit as editNotifications } from '@/routes/notifications';
 
@@ -64,6 +65,20 @@ export default function NotificationSettings({ events: alerts }: Props) {
                         </PgButton>
                     </div>
                 </form>
+
+                <Heading
+                    variant="small"
+                    title="Request sounds"
+                    description="A sound plays on any portal page when a new request comes in, a different one for deposits and withdrawals. Turn it on or off with the speaker button in the top bar."
+                />
+                <div className="flex flex-wrap gap-2">
+                    <PgButton onClick={() => previewRequestSound('deposit')}>
+                        ▶ Deposit request sound
+                    </PgButton>
+                    <PgButton onClick={() => previewRequestSound('withdrawal')}>
+                        ▶ Withdrawal request sound
+                    </PgButton>
+                </div>
             </div>
         </>
     );

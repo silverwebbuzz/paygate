@@ -11,7 +11,7 @@ import { PeriodFilter, periodQuery } from '@/components/pg/period-filter';
 import { SimpleTable } from '@/components/pg/simple-table';
 import { StatusBadge } from '@/components/pg/status-badge';
 import { formatDateTime } from '@/lib/dates';
-import { formatPaise } from '@/lib/money';
+import { plainRupees } from '@/lib/money';
 import admin from '@/routes/admin';
 import branch from '@/routes/branch';
 import { show as fileUrl } from '@/routes/files';
@@ -83,7 +83,7 @@ function cell(type: string, value: Row[string]) {
 
     switch (type) {
         case 'money':
-            return formatPaise(Number(value));
+            return plainRupees(Number(value));
         case 'signed': {
             const number = Number(value);
 
@@ -93,15 +93,14 @@ function cell(type: string, value: Row[string]) {
                         number < 0 ? 'text-er' : number > 0 ? 'text-ok' : ''
                     }
                 >
-                    {number > 0 ? '+' : number < 0 ? '−' : ''}
-                    {formatPaise(Math.abs(number))}
+                    {plainRupees(number)}
                 </span>
             );
         }
         case 'count':
-            return Number(value).toLocaleString('en-IN');
+            return String(Number(value));
         case 'percent':
-            return `${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}%`;
+            return `${Number(Number(value).toFixed(2))}%`;
         case 'date':
             return (
                 <span className="whitespace-nowrap">
@@ -284,13 +283,13 @@ export default function Reports(props: Props) {
                     <div className="flex flex-wrap gap-2">
                         <Total
                             label="Rows"
-                            value={(totals._count ?? 0).toLocaleString('en-IN')}
+                            value={String(totals._count ?? 0)}
                         />
                         {summed.map((column) => (
                             <Total
                                 key={column.key}
                                 label={column.label}
-                                value={formatPaise(totals[column.key])}
+                                value={plainRupees(totals[column.key])}
                             />
                         ))}
                     </div>
@@ -319,9 +318,8 @@ export default function Reports(props: Props) {
                     </div>
                     {(totals._count ?? 0) > rows.length && (
                         <div className="border-t border-ln2 px-3 py-2.5 text-xs text-tx3">
-                            Showing the first {rows.length} of{' '}
-                            {totals._count.toLocaleString('en-IN')} rows. Export
-                            the report for all of them.
+                            Showing the first {rows.length} of {totals._count}{' '}
+                            rows. Export the report for all of them.
                         </div>
                     )}
                 </Panel>
@@ -340,9 +338,7 @@ export default function Reports(props: Props) {
                             rows={props.exports.map((item) => [
                                 `${item.report} · ${item.format === 'csv' ? 'CSV' : 'Excel'}`,
                                 formatDateTime(item.created_at),
-                                item.rows === null
-                                    ? '—'
-                                    : item.rows.toLocaleString('en-IN'),
+                                item.rows === null ? '—' : item.rows,
                                 <span key="s" title={item.error ?? undefined}>
                                     <StatusBadge
                                         status={

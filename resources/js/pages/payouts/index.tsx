@@ -17,6 +17,8 @@ import type { OlderOpen, PeriodValue } from '@/components/pg/period-filter';
 import { StatusBadge } from '@/components/pg/status-badge';
 import { TransactionDrawer } from '@/components/pg/transaction-drawer';
 import type { TxnDetail, TxnRow } from '@/components/pg/transaction-drawer';
+import { TxnFilters } from '@/components/pg/txn-filters';
+import type { TxnFilterValues } from '@/components/pg/txn-filters';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { formatDateTime, formatRelative } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
@@ -52,13 +54,16 @@ type Props = {
         prev_page_url: string | null;
         next_page_url: string | null;
     };
-    filters: { search: string };
+    filters: TxnFilterValues & { search: string };
+    partners: { id: string; code: string; name: string }[];
+    branch_options: { id: string; code: string; name: string }[];
     /** Every tab: Paid / Failed by decision time, the rest by creation time. */
     period: PeriodValue;
     /** Open payouts of this tab created before the period (banner). */
     older?: OlderOpen;
     reasons: Record<string, string>;
-    branches: { id: string; code: string; name: string }[];
+    /** Loaded when Admin opens "Move" (?move=<id>). */
+    move_options?: MoveOption[];
     selected: string | null;
     detail?: TxnDetail | null;
 };
@@ -75,6 +80,15 @@ const TAB_INFO: Record<
 
 type Dialog = null | { kind: 'complete' | 'fail' | 'reassign'; payout: Row };
 
+/** A branch in the Move dialog; blockers say why it can't take the payout. */
+type MoveOption = {
+    id: string;
+    code: string;
+    name: string;
+    mapped: boolean;
+    blockers: string[];
+};
+
 /**
  * Manual Payout: the branch pays each customer from its bank, then records
  * the transfer UTR (or that it couldn't pay). Admin sees all branches and
@@ -88,17 +102,20 @@ export default function Payouts(props: Props) {
     const [dialog, setDialog] = useState<Dialog>(null);
     const open = items.data.find((row) => row.id === openId) ?? null;
 
-    const visit = (next: Record<string, string | null | undefined>) =>
+    const visit = (
+        next: Record<string, string | string[] | null | undefined>,
+    ) =>
         router.get(
             routes.index({
                 query: Object.fromEntries(
                     Object.entries({
                         tab,
+                        ...filters,
                         ...('range' in next ? {} : periodQuery(period)),
                         search,
                         ...next,
-                    }).filter(([, v]) => v),
-                ) as Record<string, string>,
+                    }).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : v)),
+                ),
             }).url,
             {},
             { preserveState: true, replace: true },
@@ -138,7 +155,13 @@ export default function Payouts(props: Props) {
                 {portal === 'admin' && !payout.paid_amount && (
                     <PgButton
                         className="h-7 text-xs"
-                        onClick={() => setDialog({ kind: 'reassign', payout })}
+                        onClick={() => {
+                            setDialog({ kind: 'reassign', payout });
+                            router.reload({
+                                only: ['move_options'],
+                                data: { move: payout.id },
+                            });
+                        }}
                     >
                         Move
                     </PgButton>
@@ -245,7 +268,7 @@ export default function Payouts(props: Props) {
                 </div>
             </Panel>
 
-            <Panel className="flex items-center gap-2 px-3 py-2.5">
+            <Panel className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                 <label className="flex h-[30px] w-[300px] items-center gap-2 rounded-[7px] border border-ln px-2.5 text-tx3 focus-within:border-ac">
                     <Search className="size-3.5" />
                     <input
@@ -255,6 +278,12 @@ export default function Payouts(props: Props) {
                         className="w-full bg-transparent text-[12.5px] text-tx outline-none placeholder:text-tx3"
                     />
                 </label>
+                <TxnFilters
+                    value={filters}
+                    partners={props.partners}
+                    branches={props.branch_options}
+                    onChange={visit}
+                />
                 <div className="flex-1" />
                 <span className="text-xs text-tx3">
                     {items.total}{' '}
@@ -472,7 +501,7 @@ export default function Payouts(props: Props) {
             {dialog?.kind === 'reassign' && (
                 <ReassignDialog
                     payout={dialog.payout}
-                    branches={props.branches}
+                    options={props.move_options}
                     url={adminPayouts.reassign(dialog.payout.id).url}
                     onClose={() => setDialog(null)}
                 />
@@ -740,24 +769,28 @@ function FailDialog({
 
 function ReassignDialog({
     payout,
-    branches,
+    options,
     url,
     onClose,
 }: {
     payout: Row;
-    branches: Props['branches'];
+    options?: MoveOption[];
     url: string;
     onClose: () => void;
 }) {
     const form = useForm({ branch_id: '', reason: '' });
     const errors = form.errors as Record<string, string | undefined>;
+    const ready = options?.filter((branch) => branch.blockers.length === 0);
+    const blocked = options?.filter(
+        (branch) => branch.mapped && branch.blockers.length > 0,
+    );
 
     return (
         <FormDialog
             open
             onOpenChange={(open) => !open && onClose()}
             title={`Move ${payout.reference} to another branch?`}
-            description={`Now with ${payout.branch?.name}. The new branch must be mapped to ${payout.partner?.name} for withdrawals; the hold moves with it and the payout waits in its "To pay" list.`}
+            description={`Now with ${payout.branch?.name}. Only branches mapped to ${payout.partner?.name} for withdrawals, within their amount range and today's limits, can take it; the hold moves with it and the payout waits in its "To pay" list.`}
             submitLabel="Move payout"
             processing={form.processing}
             onSubmit={() =>
@@ -768,20 +801,49 @@ function ReassignDialog({
                 <SelectInput
                     required
                     value={form.data.branch_id}
+                    disabled={!options}
                     onChange={(event) =>
                         form.setData('branch_id', event.target.value)
                     }
                 >
-                    <option value="">Choose…</option>
-                    {branches
-                        .filter((branch) => branch.code !== payout.branch?.code)
-                        .map((branch) => (
-                            <option key={branch.id} value={branch.id}>
-                                {branch.name}
-                            </option>
-                        ))}
+                    <option value="">
+                        {!options
+                            ? 'Loading…'
+                            : ready && ready.length > 0
+                              ? 'Choose…'
+                              : 'No branch can take it now'}
+                    </option>
+                    {ready?.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                            {branch.name}
+                        </option>
+                    ))}
+                    {blocked && blocked.length > 0 && (
+                        <optgroup label="Can't take it now">
+                            {blocked.map((branch) => (
+                                <option key={branch.id} value="" disabled>
+                                    {branch.name}
+                                </option>
+                            ))}
+                        </optgroup>
+                    )}
                 </SelectInput>
             </Field>
+            {blocked && blocked.length > 0 && (
+                <div className="rounded-md bg-sf2 px-3 py-2 text-xs text-tx2">
+                    <p className="mb-1 font-medium text-tx">
+                        Mapped to {payout.partner?.name}, but can't take it now:
+                    </p>
+                    <ul className="list-disc space-y-0.5 pl-4">
+                        {blocked.map((branch) => (
+                            <li key={branch.id}>
+                                <b>{branch.name}</b>:{' '}
+                                {branch.blockers.join('; ')}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
             <Field label="Reason (kept in the audit log)" error={errors.reason}>
                 <TextInput
                     required

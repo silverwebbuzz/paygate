@@ -294,14 +294,14 @@ class TransactionController extends Controller
      */
     public static function search(Builder $query, string $search): void
     {
-        $utr = Transaction::normaliseUtr($search);
-
-        $query->where(fn (Builder $query) => $query
-            ->where('reference', strtoupper($search))
-            ->orWhere('partner_transaction_id', $search)
-            ->orWhere('customer_utr_normalized', $utr)
-            ->orWhere('bank_utr_normalized', $utr)
-            ->orWhereHas('customer', fn (Builder $query) => $query->where('external_id', $search)->orWhere('mobile', $search)));
+        $query->where(function (Builder $query) use ($search) {
+            $query->where('reference', strtoupper($search))
+                ->orWhere('partner_transaction_id', $search);
+            // Part of a UTR is enough (3+ characters), the customer's or the bank's.
+            Transaction::orWhereUtrContains($query, 'customer_utr_normalized', $search);
+            Transaction::orWhereUtrContains($query, 'bank_utr_normalized', $search);
+            $query->orWhereHas('customer', fn (Builder $query) => $query->where('external_id', $search)->orWhere('mobile', $search));
+        });
     }
 
     private function actor(Request $request): User

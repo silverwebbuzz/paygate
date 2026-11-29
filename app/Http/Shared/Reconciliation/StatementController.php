@@ -228,8 +228,7 @@ class StatementController extends Controller
                 ->orWhereHas('openCase.transaction', fn (Builder $query) => $query->whereColumn('transactions.branch_id', 'statement_entries.branch_id'))))
             ->when($filters['match'] === 'mismatch', fn (Builder $query) => $query->whereHas('openCase.transaction', fn (Builder $query) => $query->whereColumn('transactions.branch_id', '!=', 'statement_entries.branch_id')))
             ->when($filters['match'] === 'none', fn (Builder $query) => $query->whereNull('transaction_id')->whereDoesntHave('openCase.transaction'))
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->where('utr_normalized', Transaction::normaliseUtr($search))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => Transaction::orWhereUtrContains($query, 'utr_normalized', $search)
                 ->orWhere('description', 'ilike', '%'.addcslashes($search, '%_\\').'%')
                 ->orWhereHas('transaction', fn (Builder $query) => $query->where('reference', strtoupper($search)))));
     }

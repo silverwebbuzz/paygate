@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { DataTable, Panel } from '@/components/pg/data-table';
 import type { Column } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
-import { SelectInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
 import { PaymentHubHeader } from '@/components/pg/payment-hub';
@@ -12,6 +11,8 @@ import { PeriodFilter, periodQuery } from '@/components/pg/period-filter';
 import type { PeriodValue } from '@/components/pg/period-filter';
 import { TransactionDrawer } from '@/components/pg/transaction-drawer';
 import type { TxnDetail, TxnRow } from '@/components/pg/transaction-drawer';
+import { TxnFilters } from '@/components/pg/txn-filters';
+import type { TxnFilterValues } from '@/components/pg/txn-filters';
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
@@ -34,15 +35,13 @@ type Props = {
         prev_page_url: string | null;
         next_page_url: string | null;
     };
-    filters: {
-        branch: string | null;
-        search: string;
-    };
+    filters: TxnFilterValues & { search: string };
     /** By approval (pay-ins) or payment (payouts) time. */
     period: PeriodValue;
     summary: Record<'all' | 'matched' | 'missing', Figure>;
     open_cases: number;
-    branches: { id: string; code: string; name: string }[];
+    partners: { id: string; code: string; name: string }[];
+    branch_options: { id: string; code: string; name: string }[];
     selected: string | null;
     detail?: TxnDetail | null;
 };
@@ -52,7 +51,7 @@ type Props = {
  * statement line confirms each one.
  */
 export default function Reconciliation(props: Props) {
-    const { portal, direction, tab, items, filters, summary, branches } = props;
+    const { portal, direction, tab, items, filters, summary } = props;
     const routes =
         portal === 'admin' ? adminReconciliation : branchReconciliation;
     const cases = portal === 'admin' ? adminCases : branchCases;
@@ -60,7 +59,9 @@ export default function Reconciliation(props: Props) {
     const [openId, setOpenId] = useState<string | null>(props.selected);
     const open = items.data.find((txn) => txn.id === openId) ?? null;
 
-    const visit = (next: Record<string, string | null | undefined>) =>
+    const visit = (
+        next: Record<string, string | string[] | null | undefined>,
+    ) =>
         router.get(
             routes.index({
                 query: Object.fromEntries(
@@ -71,8 +72,10 @@ export default function Reconciliation(props: Props) {
                         ...('range' in next ? {} : periodQuery(props.period)),
                         search,
                         ...next,
-                    }).filter(([, value]) => value),
-                ) as Record<string, string>,
+                    }).filter(([, value]) =>
+                        Array.isArray(value) ? value.length > 0 : value,
+                    ),
+                ),
             }).url,
             {},
             { preserveState: true, replace: true },
@@ -247,22 +250,6 @@ export default function Reconciliation(props: Props) {
                     className="border-b border-ln2 px-3 py-2.5"
                 />
                 <div className="flex flex-wrap items-center gap-2 border-b border-ln2 px-3 py-2.5">
-                    {portal === 'admin' && (
-                        <SelectInput
-                            className="h-[30px] w-[190px] text-[12.5px]"
-                            value={filters.branch ?? ''}
-                            onChange={(event) =>
-                                visit({ branch: event.target.value || null })
-                            }
-                        >
-                            <option value="">All branches</option>
-                            {branches.map((branch) => (
-                                <option key={branch.id} value={branch.id}>
-                                    {branch.name}
-                                </option>
-                            ))}
-                        </SelectInput>
-                    )}
                     <label className="flex h-[30px] w-[280px] items-center gap-2 rounded-[7px] border border-ln px-2.5 text-tx3 focus-within:border-ac">
                         <Search className="size-3.5" />
                         <input
@@ -272,6 +259,12 @@ export default function Reconciliation(props: Props) {
                             className="w-full bg-transparent text-[12.5px] text-tx outline-none placeholder:text-tx3"
                         />
                     </label>
+                    <TxnFilters
+                        value={filters}
+                        partners={props.partners}
+                        branches={props.branch_options}
+                        onChange={visit}
+                    />
                     <div className="flex-1" />
                     <span className="text-xs text-tx3">
                         {items.total} · newest first

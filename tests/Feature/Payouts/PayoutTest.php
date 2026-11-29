@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\BuildsPayinNetwork;
 use Tests\TestCase;
@@ -276,7 +277,19 @@ class PayoutTest extends TestCase
         $this->actingAs($this->operator)->post(route('branch.payouts.start', $payout))->assertSessionHasNoErrors();
         $this->assertSame('processing', $payout->fresh()?->status);
 
-        $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $off->id, 'reason' => 'x'])->assertSessionHasErrors('branch_id');
+        // The Move dialog lists every branch with why it can't take it (client request 2026-11-29).
+        $options = collect($this->actingAs($admin)->get(route('admin.payouts.index', ['move' => $payout->id]), [
+            'X-Inertia' => 'true',
+            'X-Inertia-Partial-Component' => 'payouts/index',
+            'X-Inertia-Partial-Data' => 'move_options',
+            'X-Inertia-Version' => Inertia::getVersion(),
+        ])->json('props.move_options'))->keyBy('id');
+        $this->assertFalse($options->has($this->branch->id));
+        $this->assertSame([], $options[$empty->id]['blockers']);
+        $this->assertSame(['withdrawals are off in its mapping to '.$this->partner->name], $options[$off->id]['blockers']);
+
+        $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $off->id, 'reason' => 'x'])
+            ->assertSessionHasErrors(['branch_id' => $off->name.' can’t take it: withdrawals are off in its mapping to '.$this->partner->name.'.']);
         $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $empty->id, 'reason' => 'Branch has no money'])->assertSessionHasNoErrors();
 
         $payout->refresh();
@@ -287,6 +300,47 @@ class PayoutTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'payout.reassigned', 'subject_id' => $payout->id]);
 
         $this->actingAs($this->operator)->post(route('branch.payouts.complete', $payout), $this->transfer(9000, '526812820491'))->assertForbidden();
+    }
+
+    public function test_admin_filters_the_payout_queue_by_partner_and_branch()
+    {
+        $this->fund($this->branch, 50000);
+        $this->api('POST', '/v1/payouts', $this->body())->assertCreated();
+        $other = Branch::factory()->create();
+        $admin = User::factory()->admin(SystemRoles::ADMIN_OPS)->withTwoFactor()->create();
+
+        $this->actingAs($admin)->get(route('admin.payouts.index', ['branches' => [$this->branch->id]]))
+            ->assertInertia(fn (Assert $page) => $page->where('items.total', 1)->where('filters.branches', [$this->branch->id])->has('partners')->has('branch_options'));
+        $this->actingAs($admin)->get(route('admin.payouts.index', ['branches' => [$other->id]]))
+            ->assertInertia(fn (Assert $page) => $page->where('items.total', 0));
+        $this->actingAs($admin)->get(route('admin.payouts.index', ['partners' => [$this->partner->id]]))
+            ->assertInertia(fn (Assert $page) => $page->where('items.total', 1));
+    }
+
+    public function test_the_partner_routing_check_says_why_a_branch_gets_nothing()
+    {
+        $this->activeAccount();
+        $paused = Branch::factory()->create();
+        $this->mapPair($this->partner, $paused)->update(['is_deposit_enabled' => false, 'is_withdrawal_enabled' => false]);
+        $this->activeAccount($paused);
+        $admin = User::factory()->admin(SystemRoles::ADMIN_SUPER)->withTwoFactor()->create();
+
+        $this->actingAs($admin)->get(route('admin.partners.index'))->assertOk(); // sets the asset version
+        $routing = $this->actingAs($admin)->get(route('admin.partners.index', ['partner' => $this->partner->id, 'routing_amount' => '1000']), [
+            'X-Inertia' => 'true',
+            'X-Inertia-Partial-Component' => 'admin/partners/index',
+            'X-Inertia-Partial-Data' => 'routing',
+            'X-Inertia-Version' => Inertia::getVersion(),
+        ])->assertOk()->json('props.routing');
+
+        $this->assertSame(100000, $routing['amount']);
+        $deposit = collect($routing['deposit'])->keyBy('branch');
+        $this->assertSame([], $deposit[$this->branch->code]['blockers']);
+        $this->assertContains('deposits are off in the partner mapping', $deposit[$paused->code]['blockers']);
+        $withdrawal = collect($routing['withdrawal'])->keyBy('id');
+        $this->assertSame([], $withdrawal[$this->branch->id]['blockers']);
+        $this->assertContains('withdrawals are off in its mapping to '.$this->partner->name, $withdrawal[$paused->id]['blockers']);
+        $this->assertCount(2, $routing['today']);
     }
 
     public function test_only_the_assigned_branch_or_admin_can_process_and_sees_the_full_details()

@@ -5,13 +5,15 @@ namespace App\Domain\Reporting;
 use App\Domain\Reporting\Reports\Report;
 use Carbon\CarbonImmutable;
 use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 use RuntimeException;
 
 /**
  * Writes a report to a CSV or Excel file, streaming row by row (OpenSpout
  * for Excel), so large periods don't need the whole report in memory.
- * Money is written in rupees with two decimals, dates in business time,
+ * Money is written in rupees with two decimals and no ₹ sign or thousands
+ * commas (123456.32; client request 2026-11-29), dates in business time,
  * and text never starts a spreadsheet formula.
  */
 class ReportWriter
@@ -31,8 +33,12 @@ class ReportWriter
             $writer->openToFile($path);
             $writer->addRow(Row::fromValues($header));
 
+            // Excel shows money as 123456.32: always two decimals, no grouping.
+            $plain = (new Style)->setFormat('0.00');
+            $styles = array_map(fn (array $column) => in_array($column['type'], ['money', 'signed'], true) ? $plain : null, $columns);
+
             foreach ($report->rows($scope, $period, $filters) as $row) {
-                $writer->addRow(Row::fromValues(array_map(fn (array $column) => $this->cell($column['type'], $row[$column['key']] ?? null, true), $columns)));
+                $writer->addRow(Row::fromValuesWithStyles(array_map(fn (array $column) => $this->cell($column['type'], $row[$column['key']] ?? null, true), $columns), null, array_filter($styles)));
                 $count++;
             }
 

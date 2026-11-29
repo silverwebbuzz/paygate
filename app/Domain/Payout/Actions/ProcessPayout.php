@@ -13,6 +13,7 @@ use App\Domain\Notification\AlertDispatcher;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\Payout\Enums\PayoutStatus;
 use App\Domain\Payout\Models\PayoutPayment;
+use App\Domain\Payout\PayoutAvailability;
 use App\Domain\Payout\PayoutReservation;
 use App\Domain\Payout\PayoutRouter;
 use App\Domain\Platform\Models\StoredFile;
@@ -55,6 +56,7 @@ class ProcessPayout
         private QueueWebhook $webhooks,
         private StatementMatcher $matcher,
         private AlertDispatcher $alerts,
+        private PayoutAvailability $availability,
     ) {}
 
     public function start(User $actor, Transaction $payout): Transaction
@@ -267,7 +269,13 @@ class ProcessPayout
             $new = $this->router->assign($partner, $locked->amount, onlyBranchId: $to->id, checkBalance: false);
 
             if ($new === null) {
-                throw ValidationException::withMessages(['branch_id' => __(':branch can’t take it: not mapped for withdrawals, no withdrawal rate, outside its amount range, or over today’s limits.', ['branch' => $to->name])]);
+                // Say exactly why (the old hold is already given back here).
+                $why = $this->availability->blockersFor($partner, $locked->amount, $to->id);
+
+                throw ValidationException::withMessages(['branch_id' => __(':branch can’t take it: :why.', [
+                    'branch' => $to->name,
+                    'why' => $why === [] ? __('another payout took its last room just now; try again') : implode('; ', $why),
+                ])]);
             }
 
             $fromBranch = $locked->branch_id;

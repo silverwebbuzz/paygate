@@ -41,9 +41,8 @@ class ChargebackController extends Controller
 
         $items = $filtered()
             ->where('status', $tab)
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->where('reference', strtoupper($search))
-                ->orWhere('utr', Transaction::normaliseUtr($search))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => Transaction::orWhereUtrContains($query
+                ->where('reference', strtoupper($search)), 'utr', $search)
                 ->orWhereHas('transaction', fn (Builder $query) => $query->where('reference', strtoupper($search))->orWhere('partner_transaction_id', $search))))
             ->with(['transaction.customer', 'partner', 'branch', 'requester', 'decider', 'proof'])
             ->orderByDesc($tab === 'requested' ? 'created_at' : 'decided_at')

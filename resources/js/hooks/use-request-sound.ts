@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /**
- * The request sound (client request 2026-11-25): a beep on every portal page
- * when a new deposit or withdrawal request comes in, a different one for
- * each. Deposit: two quick rising beeps. Withdrawal: two lower, longer beeps.
+ * The request sound (client request 2026-11-25): a sound on every portal
+ * page when a new deposit or withdrawal request comes in, a clearly
+ * different one for each (client request 2026-11-29, the first pair was
+ * too alike):
+ *
+ * - Deposit: a bright, quick rising "ding-ding-ding" chime (money in).
+ * - Withdrawal: a lower two-tone "dee-doo, dee-doo" alert (money to pay
+ *   out), longer and with a buzzier tone.
+ *
+ * Both can be tried in Settings › Notifications.
  *
  * Polls GET /notifications/pulse (RequestPulseController) for the newest
  * request the person can see. The first answer is only remembered, so
@@ -17,19 +24,31 @@ const POLL_MS = 10000;
 const MUTE_KEY = 'pg-request-sound';
 const HEARD_KEY = 'pg-request-sound-heard';
 
-type Kind = 'deposit' | 'withdrawal';
+export type RequestSoundKind = 'deposit' | 'withdrawal';
+type Kind = RequestSoundKind;
 type Pulse = Record<Kind, string | null>;
 
 // [frequency Hz, start s, length s]
 const TONES: Record<Kind, [number, number, number][]> = {
+    // G5 → C6 → E6 → G6, short and bright.
     deposit: [
-        [880, 0, 0.12],
-        [1320, 0.16, 0.18],
+        [784, 0, 0.1],
+        [1047, 0.11, 0.1],
+        [1319, 0.22, 0.1],
+        [1568, 0.33, 0.28],
     ],
+    // High-low, high-low: E5 / A4 twice, slower.
     withdrawal: [
-        [440, 0, 0.28],
-        [440, 0.38, 0.28],
+        [659, 0, 0.22],
+        [440, 0.25, 0.3],
+        [659, 0.65, 0.22],
+        [440, 0.9, 0.3],
     ],
+};
+
+const VOICE: Record<Kind, { type: OscillatorType; peak: number }> = {
+    deposit: { type: 'sine', peak: 0.35 },
+    withdrawal: { type: 'sawtooth', peak: 0.1 },
 };
 
 let context: AudioContext | null = null;
@@ -44,6 +63,13 @@ function audio(): AudioContext | null {
     return context;
 }
 
+/** Plays one sound now (Settings › Notifications "Play"), unlocking audio. */
+export function previewRequestSound(kind: Kind) {
+    void audio()
+        ?.resume()
+        .then(() => playRequestSound(kind));
+}
+
 export function playRequestSound(kind: Kind) {
     const ctx = audio();
 
@@ -54,10 +80,10 @@ export function playRequestSound(kind: Kind) {
     for (const [frequency, start, length] of TONES[kind]) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = kind === 'deposit' ? 'sine' : 'square';
+        osc.type = VOICE[kind].type;
         osc.frequency.value = frequency;
         // Short fade in and out, so the beep doesn't click.
-        const peak = kind === 'deposit' ? 0.35 : 0.12;
+        const peak = VOICE[kind].peak;
         gain.gain.setValueAtTime(0, now + start);
         gain.gain.linearRampToValueAtTime(peak, now + start + 0.01);
         gain.gain.setValueAtTime(peak, now + start + length - 0.03);
@@ -135,7 +161,7 @@ export function useRequestSound() {
                         localStorage.setItem(HEARD_KEY, JSON.stringify(done));
                         // Both at once: the withdrawal plays after the deposit.
                         setTimeout(() => playRequestSound(kind), delay);
-                        delay = 700;
+                        delay = 900;
                     }
                 }
             } catch {
@@ -159,9 +185,7 @@ export function useRequestSound() {
 
         // Turning it on plays the deposit sound, as a test.
         if (!next) {
-            void audio()
-                ?.resume()
-                .then(() => playRequestSound('deposit'));
+            previewRequestSound('deposit');
         }
     }, [muted]);
 

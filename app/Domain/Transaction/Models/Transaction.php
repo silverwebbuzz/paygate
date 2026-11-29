@@ -14,6 +14,7 @@ use App\Domain\Platform\Models\StoredFile;
 use App\Domain\Reconciliation\Models\StatementEntry;
 use App\Domain\Transaction\Enums\PayinStatus;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -136,6 +137,32 @@ class Transaction extends Model
     public static function normaliseUtr(string $utr): string
     {
         return Str::upper(preg_replace('/[^A-Za-z0-9]/', '', $utr) ?? '');
+    }
+
+    /**
+     * Search boxes find a UTR from any part of it (client request
+     * 2026-11-29): 3 or more letters/digits match every UTR that contains
+     * them ("4981" finds 007498149746), each further digit narrows the
+     * list; 1–2 characters must be the whole UTR. Spaces and dashes are
+     * ignored, as when UTRs are stored. Adds an OR condition on a
+     * normalised UTR column.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function orWhereUtrContains(Builder $query, string $column, string $search): Builder
+    {
+        $utr = self::normaliseUtr($search);
+
+        if ($utr === '') {
+            return $query;
+        }
+
+        return strlen($utr) >= 3
+            ? $query->orWhere($column, 'like', '%'.$utr.'%')
+            : $query->orWhere($column, $utr);
     }
 
     /**

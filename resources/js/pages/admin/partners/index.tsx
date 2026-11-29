@@ -87,6 +87,21 @@ type Detail = {
     blockers: string[];
 };
 
+/** Branches tab › Routing check (PartnerController::routing). */
+type Routing = {
+    partner_id: string;
+    amount: number;
+    deposit: {
+        account_id: string;
+        branch: string;
+        account: string;
+        methods: string[];
+        blockers: string[];
+    }[];
+    withdrawal: { id: string; name: string; blockers: string[] }[];
+    today: { code: string; name: string; deposits: number; payouts: number }[];
+};
+
 type Props = {
     partners: {
         data: Row[];
@@ -101,6 +116,7 @@ type Props = {
     counts: Record<string, number>;
     selected: string | null;
     detail?: Detail | null;
+    routing?: Routing | null;
     can: {
         create: boolean;
         update: boolean;
@@ -164,6 +180,7 @@ export default function PartnersIndex({
     counts,
     selected,
     detail,
+    routing,
     can,
 }: Props) {
     const page = usePage();
@@ -873,6 +890,13 @@ export default function PartnersIndex({
                                     ])}
                                 />
                             )}
+                            {tab === 'branches' && (
+                                <RoutingCheck
+                                    key={loaded.id}
+                                    partnerId={loaded.id}
+                                    routing={routing}
+                                />
+                            )}
 
                             {tab === 'activity' && (
                                 <SimpleTable
@@ -1084,5 +1108,109 @@ function Section({
             </div>
             {children}
         </section>
+    );
+}
+
+/**
+ * Which branches a new deposit / payout of this partner can go to right
+ * now, and why the others can't (client report 2026-11-29: "only one
+ * branch gets payments"). Deposits rotate over every account listed as
+ * "Yes"; an account with a reason never gets one until that is fixed.
+ */
+function RoutingCheck({
+    partnerId,
+    routing,
+}: {
+    partnerId: string;
+    routing?: Routing | null;
+}) {
+    const [amount, setAmount] = useState('1000');
+    const [loading, setLoading] = useState(false);
+    const check = () => {
+        setLoading(true);
+        router.reload({
+            only: ['routing'],
+            data: { partner: partnerId, routing_amount: amount },
+            onFinish: () => setLoading(false),
+        });
+    };
+    const yes = <span className="text-xs font-medium text-ok">Yes</span>;
+    const reasons = (blockers: string[]) => (
+        <span className="text-xs text-er">{blockers.join('; ')}</span>
+    );
+
+    return (
+        <Section title="Routing check">
+            <p className="text-xs text-tx3">
+                Which branches a new request for this amount can go to right
+                now. Requests rotate over every "Yes"; anything with a reason
+                gets none until that is fixed.
+            </p>
+            <div className="flex items-center gap-2">
+                <input
+                    value={amount}
+                    inputMode="decimal"
+                    onChange={(event) => setAmount(event.target.value)}
+                    className="h-8 w-32 rounded-[7px] border border-ln bg-transparent px-2.5 text-[12.5px] outline-none focus:border-ac"
+                    aria-label="Amount in rupees"
+                />
+                <PgButton
+                    className="h-8 text-xs"
+                    disabled={loading || !/^\d+(\.\d{1,2})?$/.test(amount)}
+                    onClick={check}
+                >
+                    {loading ? 'Checking…' : 'Check'}
+                </PgButton>
+            </div>
+            {routing?.partner_id === partnerId && (
+                <>
+                    <h4 className="text-xs font-semibold">
+                        Deposits: accounts at mapped branches
+                    </h4>
+                    <SimpleTable
+                        empty="No bank account at any mapped branch."
+                        headers={[
+                            'Branch',
+                            'Account',
+                            'Methods',
+                            'Can take it',
+                        ]}
+                        rows={routing.deposit.map((row) => [
+                            row.branch,
+                            row.account,
+                            row.methods.join(', ') || '—',
+                            row.blockers.length === 0
+                                ? yes
+                                : reasons(row.blockers),
+                        ])}
+                    />
+                    <h4 className="text-xs font-semibold">
+                        Withdrawals: mapped branches
+                    </h4>
+                    <SimpleTable
+                        empty="No branch is mapped."
+                        headers={['Branch', 'Can take it']}
+                        rows={routing.withdrawal.map((row) => [
+                            row.name,
+                            row.blockers.length === 0
+                                ? yes
+                                : reasons(row.blockers),
+                        ])}
+                    />
+                    <h4 className="text-xs font-semibold">
+                        Today so far, per branch
+                    </h4>
+                    <SimpleTable
+                        empty="No branch is mapped."
+                        headers={['Branch', 'Deposits', 'Withdrawals']}
+                        rows={routing.today.map((row) => [
+                            row.name,
+                            row.deposits,
+                            row.payouts,
+                        ])}
+                    />
+                </>
+            )}
+        </Section>
     );
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Admin\Partners;
 
+use App\Domain\Allocation\AccountAvailability;
 use App\Domain\Branch\Models\Branch;
 use App\Domain\Commission\Enums\Direction;
 use App\Domain\Commission\Models\CommissionRate;
@@ -17,6 +18,9 @@ use App\Domain\Partner\Models\Partner;
 use App\Domain\Partner\Models\PartnerApiKey;
 use App\Domain\Partner\Models\PartnerIpRule;
 use App\Domain\Partner\PartnerIntegrationFile;
+use App\Domain\Payout\PayoutAvailability;
+use App\Domain\Reporting\Period;
+use App\Domain\Transaction\Models\Transaction;
 use App\Http\Admin\Partners\Requests\ChangePartnerDirectionRequest;
 use App\Http\Admin\Partners\Requests\ChangePartnerStatusRequest;
 use App\Http\Admin\Partners\Requests\PartnerRequest;
@@ -84,6 +88,10 @@ class PartnerController extends Controller
             'selected' => is_string($selected) ? $selected : null,
             // Loaded when the drawer opens (router.reload({ only: ['detail'] })).
             'detail' => Inertia::optional(fn () => is_string($selected) ? $this->detail(Partner::query()->findOrFail($selected), $status) : null),
+            // Branches tab › Routing check (?routing_amount=rupees).
+            'routing' => Inertia::optional(fn () => is_string($selected) && preg_match('/^\d{1,9}(\.\d{1,2})?$/', (string) $request->query('routing_amount')) === 1
+                ? $this->routing(Partner::query()->findOrFail($selected), Money::toPaise((string) $request->query('routing_amount')))
+                : null),
             'can' => [
                 'create' => $actor->can('partners.create'),
                 'update' => $actor->can('partners.update'),
@@ -258,6 +266,51 @@ class PartnerController extends Controller
             'deposit_rate' => $this->rates->partnerRate($partner, Direction::Deposit),
             'withdrawal_rate' => $this->rates->partnerRate($partner, Direction::Withdrawal),
             'branch_ids' => $partner->mappings()->where('status', 'active')->pluck('branch_id'),
+        ];
+    }
+
+    /**
+     * Routing check (client report 2026-11-29: "only one branch gets
+     * payments"): for an amount, every account at a branch mapped to the
+     * partner and whether a new deposit could be sent to it, every mapped
+     * branch and whether a new payout could go to it, and today's split.
+     *
+     * @return array<string, mixed>
+     */
+    private function routing(Partner $partner, int $amount): array
+    {
+        $mapped = PartnerBranchMapping::query()->where('partner_id', $partner->id)->pluck('branch_id')->all();
+        $today = Period::resolve('today', null, null);
+        $split = fn (string $direction) => Transaction::query()
+            ->where(['partner_id' => $partner->id, 'direction' => $direction])
+            ->whereNotNull('branch_id')
+            ->where(fn (Builder $query) => $today->apply($query, 'created_at'))
+            ->toBase()
+            ->selectRaw('branch_id, count(*) as total')
+            ->groupBy('branch_id')
+            ->pluck('total', 'branch_id');
+        $deposits = $split('payin');
+        $payouts = $split('payout');
+
+        return [
+            'partner_id' => $partner->id,
+            'amount' => $amount,
+            'deposit' => collect(app(AccountAvailability::class)->accounts($partner, $amount))
+                ->reject(fn (array $row) => in_array('branch is not mapped to this partner', $row['blockers'], true))
+                ->values()
+                ->all(),
+            'withdrawal' => collect(app(PayoutAvailability::class)->branches($partner, $amount))
+                ->filter(fn (array $row) => $row['mapped'])
+                ->values()
+                ->all(),
+            'today' => Branch::query()->whereIn('id', $mapped)->orderBy('name')->get(['id', 'code', 'name'])
+                ->map(fn (Branch $branch) => [
+                    'code' => $branch->code,
+                    'name' => $branch->name,
+                    'deposits' => (int) ($deposits[$branch->id] ?? 0),
+                    'payouts' => (int) ($payouts[$branch->id] ?? 0),
+                ])
+                ->all(),
         ];
     }
 

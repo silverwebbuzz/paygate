@@ -19,6 +19,18 @@ export function formatPaise(
     );
 }
 
+/**
+ * Reports (client request 2026-11-29): no ₹ sign and no thousands commas,
+ * just rupees with two decimals: 12345632 paise → "123456.32".
+ */
+export function plainRupees(paise: number | null | undefined): string {
+    if (paise === null || paise === undefined) {
+        return '—';
+    }
+
+    return (paise / 100).toFixed(2);
+}
+
 /** Limits: null means unlimited (an empty limit field on input). */
 export function formatLimit(paise: number | null | undefined): string {
     return paise === null || paise === undefined

@@ -134,6 +134,22 @@ class TransactionScreensTest extends TestCase
         }
     }
 
+    public function test_three_or_more_digits_find_every_utr_containing_them()
+    {
+        $this->submittedPayin(['order_id' => 'ORD-A'], '007498149746');
+        $this->submittedPayin(['order_id' => 'ORD-B'], '554981000123');
+        $this->submittedPayin(['order_id' => 'ORD-C'], '111122223333');
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+
+        // Client request 2026-11-29: part of a UTR is enough, more digits narrow it.
+        foreach (['498' => 2, '4981' => 2, '49814' => 1, '007498149746' => 1, '49' => 0, '999' => 0] as $term => $count) {
+            $this->actingAs($admin)->get(route('admin.transactions.index', ['search' => (string) $term]))
+                ->assertInertia(fn (Assert $page) => $page->has('transactions.data', $count));
+            $this->actingAs($admin)->get(route('admin.deposits.index', ['search' => (string) $term, 'range' => 'this_month']))
+                ->assertInertia(fn (Assert $page) => $page->has('items.data', $count));
+        }
+    }
+
     public function test_expired_deposits_are_only_in_the_expired_tab_but_search_still_finds_them()
     {
         $waiting = $this->submittedPayin(['order_id' => 'ORD-WAITING'], '777766665551');
