@@ -5,9 +5,7 @@ namespace App\Http\Shared\Transactions;
 use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
-use App\Domain\Ledger\Ledger;
 use App\Domain\Payout\Models\PayoutPayment;
-use App\Domain\Payout\PayoutReservation;
 use App\Domain\Platform\Models\StoredFile;
 use App\Domain\Platform\SectionRollout;
 use App\Domain\Reconciliation\Models\ReconciliationCase;
@@ -18,16 +16,17 @@ use App\Domain\Webhook\Models\WebhookEvent;
 
 /**
  * Transactions as each portal may see them:
- * - partners never see branch, account or branch commission details;
- * - branches never see the partner's rate or the platform margin;
- * - Admin sees everything.
+ * - partners never see branch or account details;
+ * - nobody, Admin included, gets fees, commission, net amounts, the margin
+ *   or ledger lines here: people share screenshots of the Payments pages
+ *   (client request 2026-12-01). Those are in Reports and Finance.
  */
 class TransactionPresenter
 {
     /** @var array<string, bool> Per viewer and section: open under Section rollout? */
     private array $open = [];
 
-    public function __construct(private Ledger $ledger, private SectionRollout $rollout) {}
+    public function __construct(private SectionRollout $rollout) {}
 
     /**
      * @return array<string, mixed>
@@ -38,13 +37,6 @@ class TransactionPresenter
         $payout = $txn->direction === 'payout';
         $returns = $payout && $this->sectionOpen($viewer, 'return');
         $chargebacks = ! $payout && $this->sectionOpen($viewer, 'chargeback');
-        $partnerFee = $payout ? PayoutReservation::fee($txn) : $txn->partner_commission;
-        // Pay-in: what the partner is credited (amount − fee). Payout: what
-        // the partner is charged (amount + fee). Branches see their side.
-        $net = match ($type) {
-            UserType::Branch => $txn->branch_commission === null ? null : ($payout ? $txn->amount + $txn->branch_commission : $txn->amount - $txn->branch_commission),
-            default => $partnerFee === null ? null : ($payout ? $txn->amount + $partnerFee : $txn->amount - $partnerFee),
-        };
 
         return [
             'id' => $txn->id,
@@ -71,7 +63,6 @@ class TransactionPresenter
             ] : null,
             'amount' => $txn->amount,
             'order_amount' => $txn->order_amount,
-            'net' => $net,
             'method' => $txn->method,
             'status' => $txn->status,
             'customer_utr' => $txn->customer_utr_normalized,
@@ -250,17 +241,6 @@ class TransactionPresenter
 
         return [
             'id' => $txn->id,
-            'commission' => match ($type) {
-                UserType::Admin => [
-                    'partner_rate' => $txn->partner_rate_percent,
-                    'partner' => $txn->partner_commission,
-                    'branch_rate' => $txn->branch_rate_percent,
-                    'branch' => $txn->branch_commission,
-                    'margin' => $txn->platform_margin,
-                ],
-                UserType::Partner => ['partner_rate' => $txn->partner_rate_percent, 'partner' => $txn->partner_commission],
-                UserType::Branch => ['branch_rate' => $txn->branch_rate_percent, 'branch' => $txn->branch_commission],
-            },
             'timeline' => $events->map(fn (TransactionEvent $event) => [
                 'event' => $event->event,
                 'from' => $event->from_status,
@@ -270,7 +250,7 @@ class TransactionPresenter
                 'detail' => $people->detail($event),
                 'reason' => $people->reason($event),
                 'at' => $event->created_at->toIso8601String(),
-                'data' => $type === UserType::Admin ? $event->data : array_intersect_key($event->data ?? [], array_flip(['utr', 'bank_utr', 'reason_code', 'possible_duplicate_of', 'method', 'to', 'auto', 'claimed_by', 'approved'])),
+                'data' => $type === UserType::Admin ? ($event->data === null ? null : array_diff_key($event->data, array_flip(['partner_commission', 'branch_commission', 'reservation']))) : array_intersect_key($event->data ?? [], array_flip(['utr', 'bank_utr', 'reason_code', 'possible_duplicate_of', 'method', 'to', 'auto', 'claimed_by', 'approved'])),
             ])->values()->all(),
             // Payment proof: branches and Admin check it; partners don't need it.
             'proofs' => $type === UserType::Partner ? [] : StoredFile::query()->whereIn('id', $proofIds)->get()->map(fn (StoredFile $file) => [
@@ -280,7 +260,6 @@ class TransactionPresenter
                 'size' => $file->size_bytes,
                 'at' => $file->created_at->toIso8601String(),
             ])->values()->all(),
-            'ledger' => $type === UserType::Admin ? $this->ledger->journalsForTransaction($txn->id) : null,
             'reconciliation' => $type === UserType::Partner ? null : $this->reconciliation($txn),
             'webhooks' => $type === UserType::Branch ? null : WebhookEvent::query()
                 ->where('transaction_id', $txn->id)

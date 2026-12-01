@@ -73,7 +73,12 @@ export function Drawer({
                         </DialogPrimitive.Close>
                     </div>
                     {summaries.length > 0 && (
-                        <div className="grid grid-cols-3 border-b border-ln2">
+                        <div
+                            className={cn(
+                                'grid border-b border-ln2',
+                                summaries.length > 1 && 'grid-cols-3',
+                            )}
+                        >
                             {summaries.map((summary) => (
                                 <div
                                     key={summary.label}

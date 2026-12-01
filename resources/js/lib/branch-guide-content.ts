@@ -515,13 +515,13 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
             },
             shot(
                 '11-deposit-details',
-                'Deposit details: amount, your commission and the tabs.',
+                'Deposit details: the amount and the tabs.',
             ),
             {
                 kind: 'points',
                 title: 'Tabs in the side panel',
                 items: [
-                    '**Overview**: customer, account paid into, customer UTR and verified bank UTR, your commission.',
+                    '**Overview**: customer, account paid into, customer UTR and verified bank UTR. Your commission totals are on the **Branch Settlement Dashboard**.',
                     '**Timeline**: every step with time and who did it.',
                     '**Proof**: the customer’s screenshot.',
                     '**Bank**: the bank line matched to it.',

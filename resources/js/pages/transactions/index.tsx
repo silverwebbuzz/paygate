@@ -168,10 +168,7 @@ const TITLES: Record<'payin' | 'payout', Record<UserType, [string, string]>> = {
     },
     payout: {
         admin: ['Transactions', 'Every payout across partners and branches.'],
-        partner: [
-            'Pay-out',
-            'Withdrawals to your customers. The amount plus the fee is charged to your balance.',
-        ],
+        partner: ['Pay-out', 'Withdrawals to your customers.'],
         branch: [
             'Pay-out history',
             'Withdrawals your branch paid or couldn’t pay.',
@@ -375,7 +372,7 @@ export default function Transactions({
         },
         {
             key: 'amount',
-            header: 'Amount · Net',
+            header: 'Amount',
             align: 'right',
             cell: (t) => (
                 <div>
@@ -385,11 +382,6 @@ export default function Transactions({
                             of {formatPaise(t.order_amount)} ordered
                         </div>
                     )}
-                    <div className="text-xs text-tx3">
-                        {t.net === null
-                            ? '—'
-                            : `${direction === 'payout' ? 'Charged' : 'Net'} ${formatPaise(t.net)}`}
-                    </div>
                 </div>
             ),
         },

@@ -154,33 +154,6 @@ class Ledger
     }
 
     /**
-     * The journals booked for a transaction, for display.
-     *
-     * @return array<int, array{id: string, type: string, posted_at: string, entries: array<int, array{kind: string, partner_id: string|null, branch_id: string|null, amount: int}>}>
-     */
-    public function journalsForTransaction(string $transactionId): array
-    {
-        return LedgerJournal::query()
-            ->where('transaction_id', $transactionId)
-            ->with('entries.account')
-            ->orderBy('posted_at')
-            ->get()
-            ->map(fn (LedgerJournal $journal) => [
-                'id' => $journal->id,
-                'type' => $journal->type,
-                'posted_at' => $journal->posted_at->toIso8601String(),
-                'entries' => $journal->entries->map(fn (LedgerEntry $entry) => [
-                    'kind' => $entry->account->kind,
-                    'partner_id' => $entry->account->partner_id,
-                    'branch_id' => $entry->account->branch_id,
-                    'amount' => $entry->amount,
-                ])->values()->all(),
-            ])
-            ->values()
-            ->all();
-    }
-
-    /**
      * The position accounts of one party (a partner's or a branch's pair
      * accounts), with the counterpart of each pair.
      *

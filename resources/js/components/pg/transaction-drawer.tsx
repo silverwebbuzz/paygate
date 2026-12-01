@@ -4,7 +4,6 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
-import { cn } from '@/lib/utils';
 import adminWebhooks from '@/routes/admin/webhooks';
 import { show as fileUrl } from '@/routes/files';
 import partnerWebhooks from '@/routes/partner/webhooks';
@@ -36,7 +35,6 @@ export type TxnRow = {
     beneficiary?: { type: string; name: string; masked: string } | null;
     amount: number;
     order_amount: number | null;
-    net: number | null;
     method: string | null;
     status: string;
     customer_utr: string | null;
@@ -134,10 +132,6 @@ export type TxnChargeback = {
 
 export type TxnDetail = {
     id: string;
-    commission: Partial<
-        Record<'partner_rate' | 'branch_rate', string | null> &
-            Record<'partner' | 'branch' | 'margin', number | null>
-    >;
     timeline: {
         event: string;
         from: string | null;
@@ -163,14 +157,6 @@ export type TxnDetail = {
         size: number;
         at: string;
     }[];
-    ledger:
-        | {
-              id: string;
-              type: string;
-              posted_at: string;
-              entries: { kind: string; amount: number }[];
-          }[]
-        | null;
     webhooks:
         | {
               id: string;
@@ -279,18 +265,11 @@ const EVENT_LABELS: Record<string, string> = {
 const text = (value: unknown) =>
     typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
-const LEDGER_LABELS: Record<string, string> = {
-    partner_position: 'Partner position',
-    branch_position: 'Branch position',
-    platform_margin: 'Platform margin',
-    platform_adjustments: 'Adjustments',
-    settlement_clearing: 'Settlement clearing',
-};
-
 /**
- * Transaction detail drawer (design: header, 3 figures, tabs). What each tab
- * holds depends on the portal: partners never see branch, proof or ledger;
- * branches never see webhooks or the partner's rate.
+ * Transaction detail drawer (header, the amount, tabs). What each tab holds
+ * depends on the portal: partners never see branch or proof; branches never
+ * see webhooks. No fees, commission, net or margin: people share screenshots
+ * of it (client request 2026-12-01); those are in Reports and Finance.
  */
 export function TransactionDrawer({
     txn,
@@ -313,19 +292,11 @@ export function TransactionDrawer({
             ? [{ key: 'proof', label: 'Proof' }]
             : []),
         ...(portal !== 'partner' ? [{ key: 'bank', label: 'Bank' }] : []),
-        ...(portal === 'admin' ? [{ key: 'ledger', label: 'Ledger' }] : []),
         ...(portal !== 'branch'
             ? [{ key: 'webhooks', label: 'Webhooks' }]
             : []),
         ...(portal === 'admin' ? [{ key: 'audit', label: 'Audit' }] : []),
     ];
-
-    const commissionFigure =
-        portal === 'branch'
-            ? { label: 'Your commission', value: detail?.commission.branch }
-            : portal === 'partner'
-              ? { label: 'Fee', value: detail?.commission.partner }
-              : { label: 'Platform margin', value: detail?.commission.margin };
 
     return (
         <Drawer
@@ -358,29 +329,6 @@ export function TransactionDrawer({
                     value: formatPaise(txn.amount),
                     tone: txn.order_amount === null ? undefined : 'text-wn',
                 },
-                {
-                    label:
-                        txn.direction === 'payout'
-                            ? portal === 'branch'
-                                ? 'Owed to you'
-                                : 'Charged'
-                            : portal === 'branch'
-                              ? 'Owed to platform'
-                              : 'Net',
-                    value: txn.net === null ? '—' : formatPaise(txn.net),
-                },
-                {
-                    label: commissionFigure.label,
-                    value:
-                        commissionFigure.value === null ||
-                        commissionFigure.value === undefined
-                            ? '—'
-                            : formatPaise(commissionFigure.value),
-                    tone:
-                        (commissionFigure.value ?? 0) < 0
-                            ? 'text-er'
-                            : undefined,
-                },
             ]}
             tabs={tabs}
             activeTab={tab}
@@ -392,13 +340,10 @@ export function TransactionDrawer({
                 </div>
             ) : (
                 <>
-                    {tab === 'overview' && (
-                        <Overview txn={txn} detail={detail} portal={portal} />
-                    )}
+                    {tab === 'overview' && <Overview txn={txn} />}
                     {tab === 'timeline' && <Timeline detail={detail} />}
                     {tab === 'proof' && <Proof txn={txn} detail={detail} />}
                     {tab === 'bank' && <Bank txn={txn} detail={detail} />}
-                    {tab === 'ledger' && <Ledger detail={detail} />}
                     {tab === 'webhooks' && (
                         <Webhooks detail={detail} portal={portal} />
                     )}
@@ -409,17 +354,7 @@ export function TransactionDrawer({
     );
 }
 
-function Overview({
-    txn,
-    detail,
-    portal,
-}: {
-    txn: TxnRow;
-    detail: TxnDetail;
-    portal: UserType;
-}) {
-    const c = detail.commission;
-
+function Overview({ txn }: { txn: TxnRow }) {
     return (
         <>
             {txn.status === 'rejected' && (
@@ -531,47 +466,6 @@ function Overview({
                                 value: txn.account.upi,
                                 mono: true,
                             },
-                        ]}
-                    />
-                </Section>
-            )}
-            {(c.partner !== undefined || c.branch !== undefined) && (
-                <Section title="Commission">
-                    <KeyValues
-                        items={[
-                            ...(portal !== 'branch'
-                                ? [
-                                      {
-                                          label: 'Partner pays',
-                                          value:
-                                              c.partner == null
-                                                  ? '—'
-                                                  : `${formatPaise(c.partner)} (${Number(c.partner_rate)}%)`,
-                                      },
-                                  ]
-                                : []),
-                            ...(portal !== 'partner'
-                                ? [
-                                      {
-                                          label: 'Branch earns',
-                                          value:
-                                              c.branch == null
-                                                  ? '—'
-                                                  : `${formatPaise(c.branch)} (${Number(c.branch_rate)}%)`,
-                                      },
-                                  ]
-                                : []),
-                            ...(portal === 'admin'
-                                ? [
-                                      {
-                                          label: 'Platform margin',
-                                          value:
-                                              c.margin == null
-                                                  ? '—'
-                                                  : formatPaise(c.margin),
-                                      },
-                                  ]
-                                : []),
                         ]}
                     />
                 </Section>
@@ -817,62 +711,6 @@ function Bank({ txn, detail }: { txn: TxnRow; detail: TxnDetail }) {
                     ))}
                 </Section>
             )}
-        </>
-    );
-}
-
-function Ledger({ detail }: { detail: TxnDetail }) {
-    if (!detail.ledger || detail.ledger.length === 0) {
-        return (
-            <p className="text-xs text-tx3">
-                Nothing booked yet: the ledger is written when the pay-in is
-                approved.
-            </p>
-        );
-    }
-
-    return (
-        <>
-            {detail.ledger.map((journal) => (
-                <Section
-                    key={journal.id}
-                    title={`${journal.type.replace('_', ' ')} · ${formatDateTime(journal.posted_at)}`}
-                >
-                    <SimpleTable
-                        headers={['Account', 'Amount']}
-                        rows={[
-                            ...journal.entries.map((entry) => [
-                                LEDGER_LABELS[entry.kind] ?? entry.kind,
-                                <span
-                                    key="a"
-                                    className={cn(
-                                        'font-mono',
-                                        entry.amount < 0 && 'text-er',
-                                    )}
-                                >
-                                    {entry.amount > 0 ? '+' : ''}
-                                    {formatPaise(entry.amount)}
-                                </span>,
-                            ]),
-                            [
-                                <b key="s">Sum</b>,
-                                <b key="z" className="font-mono">
-                                    {formatPaise(
-                                        journal.entries.reduce(
-                                            (sum, entry) => sum + entry.amount,
-                                            0,
-                                        ),
-                                    )}
-                                </b>,
-                            ],
-                        ]}
-                    />
-                </Section>
-            ))}
-            <p className="text-xs text-tx3">
-                Positive = the platform owes the party; negative = the party
-                owes the platform.
-            </p>
         </>
     );
 }

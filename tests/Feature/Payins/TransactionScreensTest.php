@@ -71,22 +71,27 @@ class TransactionScreensTest extends TestCase
         $branchUser = User::factory()->branch(SystemRoles::BRANCH_OWNER, $this->branch)->withTwoFactor()->create();
 
         $adminDetail = $this->partial($admin, route('admin.transactions.index', ['txn' => $payin->id]), 'transactions/index', 'detail')->json('props.detail');
-        $this->assertSame(25068, $adminDetail['commission']['margin'] ?? null);
-        $this->assertNotEmpty($adminDetail['ledger']);
         $this->assertNotEmpty($adminDetail['audit']);
 
         $partnerPage = $this->partial($partnerUser, route('partner.payins.index', ['txn' => $payin->id]), 'transactions/index', 'transactions,detail')->json('props');
         $this->assertNull($partnerPage['transactions']['data'][0]['branch']);
         $this->assertNull($partnerPage['transactions']['data'][0]['account']);
-        $this->assertArrayNotHasKey('branch', $partnerPage['detail']['commission']);
-        $this->assertArrayNotHasKey('margin', $partnerPage['detail']['commission']);
-        $this->assertNull($partnerPage['detail']['ledger']);
         $this->assertSame([], $partnerPage['detail']['proofs']);
 
         $branchPage = $this->partial($branchUser, route('branch.payins.index', ['txn' => $payin->id]), 'transactions/index', 'detail')->json('props.detail');
-        $this->assertArrayNotHasKey('partner', $branchPage['commission']);
         $this->assertNull($branchPage['webhooks']);
-        $this->assertNull($branchPage['ledger']);
+
+        // Only the actual amount, in every portal: screenshots of these pages
+        // are shared (client request 2026-12-01).
+        foreach ([[$admin, 'admin.transactions.index'], [$partnerUser, 'partner.payins.index'], [$branchUser, 'branch.payins.index']] as [$viewer, $route]) {
+            $response = $this->partial($viewer, route($route, ['txn' => $payin->id]), 'transactions/index', 'transactions,detail');
+            $this->assertSame($payin->amount, $response->json('props.transactions.data.0.amount'));
+            $this->assertNotEmpty($response->json('props.detail.timeline'));
+
+            foreach (['"net"', 'commission', 'margin', '"ledger"', '"reservation"'] as $hidden) {
+                $this->assertStringNotContainsString($hidden, (string) $response->getContent());
+            }
+        }
 
         // Another partner can't open it.
         $stranger = User::factory()->partner(SystemRoles::PARTNER_OWNER)->create();
