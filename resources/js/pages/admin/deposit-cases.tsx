@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/pg/page-header';
 import admin from '@/routes/admin';
 
 /**
- * Guide › Deposit Cases (Admin only): the flow charts of every deposit
+ * Guide › Deposit Cases (Super admin and Admin roles only): the flow charts of every deposit
  * matching case, with a PDF that downloads in one click (no print window).
  */
 export default function DepositCases() {

@@ -3,7 +3,10 @@
 namespace Tests\Feature\Platform;
 
 use App\Domain\Branch\Models\Branch;
+use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
+use App\Domain\Core\Rbac\Enums\Permission;
+use App\Domain\Core\Rbac\Models\Role;
 use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\Platform\SectionRollout;
@@ -57,15 +60,15 @@ class GuideTest extends TestCase
         }
     }
 
-    public function test_every_admin_opens_the_deposit_cases_and_downloads_the_pdf()
+    public function test_main_admins_open_the_deposit_cases_and_download_the_pdf()
     {
         $admin = User::factory()->admin()->withTwoFactor()->create();
         app(Settings::class)->set(SectionRollout::SETTING, ['active' => true, 'open' => ['admin' => [], 'branch' => [], 'partner' => []]], $admin);
 
-        foreach ([SystemRoles::ADMIN_FULL, SystemRoles::ADMIN_VIEWER] as $role) {
+        foreach ([SystemRoles::ADMIN_SUPER, SystemRoles::ADMIN_FULL] as $role) {
             $user = User::factory()->admin($role)->withTwoFactor()->create();
             $this->actingAs($user)->get(route('admin.deposit-cases.show'))->assertOk()
-                ->assertInertia(fn ($page) => $page->component('admin/deposit-cases'));
+                ->assertInertia(fn ($page) => $page->component('admin/deposit-cases')->where('mainAdmin', true));
 
             $html = (string) $this->actingAs($user)->get(route('admin.deposit-cases.preview'))->assertOk()
                 ->assertHeader('Content-Security-Policy')->getContent();
@@ -85,12 +88,30 @@ class GuideTest extends TestCase
         $this->assertStringStartsWith('%PDF-', (string) file_get_contents(resource_path('documents/deposit-cases.pdf')));
     }
 
-    public function test_only_logged_in_admins_get_the_deposit_cases()
+    public function test_nobody_else_gets_the_deposit_cases()
     {
         $routes = ['admin.deposit-cases.show', 'admin.deposit-cases.preview', 'admin.deposit-cases.download'];
 
         foreach ($routes as $route) {
             $this->get(route($route))->assertRedirect(route('login'));
+        }
+
+        // Other admin roles: refused, even a custom role with every permission.
+        $custom = Role::create(['user_type' => UserType::Admin, 'name' => 'Everything', 'is_system' => false, 'status' => 'active']);
+        $custom->syncPermissions(Permission::forType(UserType::Admin));
+        $others = [User::factory()->admin()->withTwoFactor()->create(['role_id' => $custom->id])];
+        foreach ([SystemRoles::ADMIN_OPS, SystemRoles::ADMIN_FINANCE, SystemRoles::ADMIN_VIEWER] as $role) {
+            $others[] = User::factory()->admin($role)->withTwoFactor()->create();
+        }
+
+        foreach ($others as $user) {
+            foreach ($routes as $route) {
+                $this->actingAs($user)->get(route($route))->assertForbidden();
+            }
+
+            // They still have the Guide, but not this menu item.
+            $this->actingAs($user)->get(route('admin.guide'))->assertOk()
+                ->assertInertia(fn ($page) => $page->where('mainAdmin', false));
         }
 
         $branch = User::factory()->branch(SystemRoles::BRANCH_OWNER, Branch::factory()->create())->withTwoFactor()->create();

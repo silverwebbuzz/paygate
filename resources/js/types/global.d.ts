@@ -27,6 +27,8 @@ declare module '@inertiajs/core' {
             environment: string;
             /** Super admins get Admin › Testing (QA Checklist, Section rollout). */
             superAdmin: boolean;
+            /** Super admin and Admin roles: Guide › Deposit Cases. */
+            mainAdmin: boolean;
             /** Admin › QA Checklist is available (super admin, local and staging only). */
             qaChecklist: boolean;
             /** Section rollout: menu links of sections not open for this person. */

@@ -56,6 +56,8 @@ export type NavLink = {
     /** Planned phase, or 'later' while it waits for a client decision. */
     soon?: number | 'later';
     permission?: string;
+    /** Super admin and Admin roles only (the server checks too). */
+    mainAdminOnly?: boolean;
     /**
      * Payments › Deposit / Withdrawal: a page of tabs (lib/payment-hub).
      * Shown while any tab is open to the person, linking to the first.
@@ -320,8 +322,13 @@ export const PORTAL_NAV: Record<UserType, NavGroup[]> = {
             icon: BookOpen,
             items: [
                 { label: 'Guide', href: admin.guide() },
-                // Flow charts of every deposit case (2026-12-01).
-                { label: 'Deposit Cases', href: admin.depositCases.show() },
+                // Flow charts of every deposit case and the fraud risks:
+                // Super admin and Admin roles only (2026-12-01).
+                {
+                    label: 'Deposit Cases',
+                    href: admin.depositCases.show(),
+                    mainAdminOnly: true,
+                },
             ],
         },
         account,

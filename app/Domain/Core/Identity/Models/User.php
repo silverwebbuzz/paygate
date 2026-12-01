@@ -135,6 +135,18 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * The main admins: the built-in Super admin and Admin roles. Not
+     * Operations, Finance, Viewer or custom admin roles, whatever
+     * permissions they hold. They alone open Guide › Deposit Cases.
+     */
+    public function isMainAdmin(): bool
+    {
+        return $this->type === UserType::Admin
+            && $this->role->isActive()
+            && in_array($this->role->slug, [SystemRoles::ADMIN_SUPER, SystemRoles::ADMIN_FULL], true);
+    }
+
+    /**
      * @return BelongsTo<Role, $this>
      */
     public function role(): BelongsTo

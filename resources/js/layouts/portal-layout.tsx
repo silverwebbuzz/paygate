@@ -26,6 +26,7 @@ export default function PortalLayout({
         auth,
         sidebarOpen,
         superAdmin,
+        mainAdmin,
         qaChecklist,
         rolloutHidden,
         rolloutLimited,
@@ -102,6 +103,7 @@ export default function PortalLayout({
                 (item) =>
                     (!item.permission ||
                         auth.permissions.includes(item.permission)) &&
+                    (!item.mainAdminOnly || mainAdmin) &&
                     // Section rollout: sections not open yet (and planned
                     // items) are hidden.
                     !(rolloutLimited && !item.href) &&

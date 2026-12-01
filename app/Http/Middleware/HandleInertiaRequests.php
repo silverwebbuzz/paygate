@@ -62,6 +62,8 @@ class HandleInertiaRequests extends Middleware
             // Admin › Testing (super admins only): the QA Checklist and
             // Section rollout.
             'superAdmin' => $request->user()?->isSuperAdmin() ?? false,
+            // Guide › Deposit Cases is for the main admins only.
+            'mainAdmin' => $request->user()?->isMainAdmin() ?? false,
             'qaChecklist' => ($request->user()?->isSuperAdmin() ?? false) && config('paygate.qa.enabled'),
             // Section rollout: menu links of sections not open for this person.
             'rolloutLimited' => fn () => app(SectionRollout::class)->limits($request->user()),

@@ -166,7 +166,7 @@ Route::controller(PartnerController::class)->prefix('partners')->name('partners.
 // Guide: the whole system explained in simple English (every admin).
 Route::get('guide', [GuideController::class, 'show'])->name('guide');
 
-// Guide › Deposit Cases: flow charts of every case (page, document, PDF; every admin).
+// Guide › Deposit Cases: flow charts of every case (page, document, PDF; main admins only).
 Route::controller(DepositCasesController::class)->prefix('guide/deposit-cases')->name('deposit-cases.')->group(function () {
     Route::get('/', 'show')->name('show');
     Route::get('preview', 'preview')->name('preview');
