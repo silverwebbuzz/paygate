@@ -57,6 +57,52 @@ class GuideTest extends TestCase
         }
     }
 
+    public function test_every_admin_opens_the_deposit_cases_and_downloads_the_pdf()
+    {
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        app(Settings::class)->set(SectionRollout::SETTING, ['active' => true, 'open' => ['admin' => [], 'branch' => [], 'partner' => []]], $admin);
+
+        foreach ([SystemRoles::ADMIN_FULL, SystemRoles::ADMIN_VIEWER] as $role) {
+            $user = User::factory()->admin($role)->withTwoFactor()->create();
+            $this->actingAs($user)->get(route('admin.deposit-cases.show'))->assertOk()
+                ->assertInertia(fn ($page) => $page->component('admin/deposit-cases'));
+
+            $html = (string) $this->actingAs($user)->get(route('admin.deposit-cases.preview'))->assertOk()
+                ->assertHeader('Content-Security-Policy')->getContent();
+            foreach (range(1, 20) as $case) {
+                $this->assertStringContainsString("id=\"case-{$case}\"", $html);
+            }
+            foreach (['why', 'fraud', 'risk-1', 'risk-2', 'risk-3', 'risk-4', 'risk-5', 'protect', 'who-paid', 'answers'] as $part) {
+                $this->assertStringContainsString("id=\"{$part}\"", $html);
+            }
+            // Nothing is loaded from another site.
+            $this->assertDoesNotMatchRegularExpression('#(src|href)="?https?://|url\(https?:|<script#i', $html);
+
+            $this->actingAs($user)->get(route('admin.deposit-cases.download'))->assertOk()
+                ->assertDownload('Deposit-Cases.pdf')->assertHeader('Content-Type', 'application/pdf');
+        }
+
+        $this->assertStringStartsWith('%PDF-', (string) file_get_contents(resource_path('documents/deposit-cases.pdf')));
+    }
+
+    public function test_only_logged_in_admins_get_the_deposit_cases()
+    {
+        $routes = ['admin.deposit-cases.show', 'admin.deposit-cases.preview', 'admin.deposit-cases.download'];
+
+        foreach ($routes as $route) {
+            $this->get(route($route))->assertRedirect(route('login'));
+        }
+
+        $branch = User::factory()->branch(SystemRoles::BRANCH_OWNER, Branch::factory()->create())->withTwoFactor()->create();
+        $partner = User::factory()->partner(SystemRoles::PARTNER_OWNER, Partner::factory()->create())->withTwoFactor()->create();
+
+        foreach ([$branch, $partner] as $user) {
+            foreach ($routes as $route) {
+                $this->assertNotSame(200, $this->actingAs($user)->get(route($route))->status());
+            }
+        }
+    }
+
     public function test_branches_and_partners_have_no_admin_guide()
     {
         $branch = User::factory()->branch(SystemRoles::BRANCH_OWNER, Branch::factory()->create())->withTwoFactor()->create();

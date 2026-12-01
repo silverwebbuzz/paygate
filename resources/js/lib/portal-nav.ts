@@ -318,7 +318,11 @@ export const PORTAL_NAV: Record<UserType, NavGroup[]> = {
             // to answer branches' and partners' questions.
             label: 'Guide',
             icon: BookOpen,
-            items: [{ label: 'Guide', href: admin.guide() }],
+            items: [
+                { label: 'Guide', href: admin.guide() },
+                // Flow charts of every deposit case (2026-12-01).
+                { label: 'Deposit Cases', href: admin.depositCases.show() },
+            ],
         },
         account,
     ],
