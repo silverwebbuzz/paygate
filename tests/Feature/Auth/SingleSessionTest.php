@@ -15,6 +15,14 @@ class SingleSessionTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Password-only logins: 2FA has its own tests.
+        config(['paygate.auth.two_factor' => false]);
+    }
+
     private function logIn(User $user): void
     {
         $this->post(route('login.store'), ['login' => $user->username, 'password' => 'password']);
@@ -23,7 +31,7 @@ class SingleSessionTest extends TestCase
 
     public function test_a_login_stores_the_same_token_on_the_user_and_in_the_session()
     {
-        $user = User::factory()->partner()->create();
+        $user = User::factory()->partner()->withoutTwoFactor()->create();
 
         $this->logIn($user);
 
@@ -35,7 +43,7 @@ class SingleSessionTest extends TestCase
 
     public function test_the_older_browser_is_logged_out_when_the_user_logs_in_elsewhere()
     {
-        $user = User::factory()->partner()->create();
+        $user = User::factory()->partner()->withoutTwoFactor()->create();
         $this->logIn($user);
 
         // The same username signs in on another browser: a new token.
@@ -52,7 +60,7 @@ class SingleSessionTest extends TestCase
 
     public function test_a_new_login_replaces_the_token()
     {
-        $user = User::factory()->partner()->create();
+        $user = User::factory()->partner()->withoutTwoFactor()->create();
         $this->logIn($user);
         $first = $user->fresh()?->session_token;
 

@@ -74,7 +74,8 @@ class UserFactory extends Factory
 
     public function partner(string $slug = SystemRoles::PARTNER_OWNER, ?Partner $partner = null): static
     {
-        return $this->role($slug, $partner);
+        // Everyone needs 2FA to use a portal (User::mustSetUpTwoFactor()).
+        return $this->role($slug, $partner)->withTwoFactor();
     }
 
     public function branch(string $slug = SystemRoles::BRANCH_OWNER, ?Branch $branch = null): static
@@ -86,6 +87,15 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => UserStatus::Suspended,
+        ]);
+    }
+
+    public function withoutTwoFactor(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
         ]);
     }
 

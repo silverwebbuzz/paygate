@@ -67,7 +67,7 @@ final class SystemRoles
                     P::PayinsView, P::PayinsApprove, P::PayoutsView, P::PayoutsProcess,
                     P::ReversalsView, P::ReversalsCreate, P::ReversalsApprove,
                     P::StatementsView, P::StatementsCreate, P::ReconciliationView, P::ReconciliationResolve,
-                    P::BalancesView, P::ReportsView, P::AuditLogsView,
+                    P::BalancesView, P::ReportsView, ...P::reports(), P::AuditLogsView,
                 ],
             ],
             self::ADMIN_FINANCE => [
@@ -80,7 +80,7 @@ final class SystemRoles
                     P::BalancesView, P::CommissionsView,
                     P::SettlementsView, P::SettlementsCreate, P::SettlementsUpdate,
                     P::AdjustmentsView, P::AdjustmentsCreate,
-                    P::ReportsView, P::ReportsExport, P::AuditLogsView,
+                    P::ReportsView, P::ReportsExport, ...P::reports(), P::AuditLogsView,
                 ],
             ],
             self::ADMIN_VIEWER => [
@@ -89,7 +89,7 @@ final class SystemRoles
                 'description' => 'Read-only access.',
                 'permissions' => [
                     P::PartnersView, P::BranchesView, P::PayinsView, P::PayoutsView,
-                    P::ReversalsView, P::BalancesView, P::SettlementsView, P::ReportsView,
+                    P::ReversalsView, P::BalancesView, P::SettlementsView, P::ReportsView, ...P::reports(),
                 ],
             ],
             self::PARTNER_OWNER => [

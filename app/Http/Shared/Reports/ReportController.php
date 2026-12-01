@@ -36,7 +36,8 @@ class ReportController extends Controller
         Gate::authorize('reports.view');
 
         // Old links (?report=…) still land on that report.
-        $reports = $catalog->for($this->actor($request)->type);
+        $reports = $catalog->forUser($this->actor($request));
+        abort_if($reports === [], 403);
         $asked = $request->query('report');
         $key = is_string($asked) && isset($reports[$asked]) ? $asked : (string) array_key_first($reports);
 
@@ -48,8 +49,9 @@ class ReportController extends Controller
         Gate::authorize('reports.view');
 
         $actor = $this->actor($request);
-        $reports = $catalog->for($actor->type);
-        $report = $reports[$report] ?? abort(404);
+        $titles = $catalog->for($actor->type);
+        abort_unless(isset($titles[$report]), 404);
+        $report = $catalog->forUser($actor)[$report] ?? abort(403);
         $scope = Scope::of($actor);
         $period = $this->period($request);
         $filters = $this->filters($request, $report, $scope);
@@ -91,7 +93,7 @@ class ReportController extends Controller
             ],
             'exports' => ReportExport::query()->where('user_id', $actor->id)->latest('created_at')->limit(10)->get()->map(fn (ReportExport $export) => [
                 'id' => $export->id,
-                'report' => isset($reports[$export->report]) ? $reports[$export->report]->title() : $export->report,
+                'report' => isset($titles[$export->report]) ? $titles[$export->report]->title() : $export->report,
                 'format' => $export->format,
                 'status' => $export->status,
                 'rows' => $export->rows,
@@ -109,13 +111,13 @@ class ReportController extends Controller
         Gate::authorize('reports.export');
 
         $actor = $this->actor($request);
+        $reports = $catalog->forUser($actor);
         $data = $request->validate([
-            'report' => ['required', 'string', Rule::in(array_keys($catalog->for($actor->type)))],
+            'report' => ['required', 'string', Rule::in(array_keys($reports))],
             'format' => ['required', Rule::in(['csv', 'xlsx'])],
         ]);
 
-        $report = $catalog->find($actor->type, $data['report']);
-        abort_if($report === null, 404);
+        $report = $reports[$data['report']];
 
         $exports->request($actor, $report, $this->period($request), $this->filters($request, $report, Scope::of($actor)), $data['format']);
 

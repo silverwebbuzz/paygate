@@ -21,14 +21,6 @@ enum UserType: string
     }
 
     /**
-     * Admin and Branch users handle money and bank details, so 2FA is mandatory.
-     */
-    public function requiresTwoFactor(): bool
-    {
-        return $this !== self::Partner;
-    }
-
-    /**
      * Route name of this portal's landing page.
      */
     public function homeRoute(): string

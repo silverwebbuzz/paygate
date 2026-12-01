@@ -80,7 +80,7 @@ class HardeningTest extends TestCase
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('files.show', $file))
-            ->assertRedirect(route('security.edit'));
+            ->assertRedirect(route('two-factor-setup.show'));
     }
 
     public function test_webhooks_are_pinned_to_the_checked_public_address()

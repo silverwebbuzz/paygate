@@ -3,6 +3,7 @@
 namespace App\Domain\Reporting;
 
 use App\Domain\Core\Identity\Enums\UserType;
+use App\Domain\Core\Identity\Models\User;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Payout\PartnerBalance;
 use App\Domain\Reporting\Reports\BalancesReport;
@@ -62,8 +63,17 @@ class ReportCatalog
         return array_filter($this->all(), fn (Report $report) => in_array($type, $report->portals(), true));
     }
 
-    public function find(UserType $type, string $key): ?Report
+    /**
+     * The reports this user may open and export. Admin roles choose them one
+     * by one (client request 2026-12-01).
+     *
+     * @return array<string, Report>
+     */
+    public function forUser(User $user): array
     {
-        return $this->for($type)[$key] ?? null;
+        return array_filter(
+            $this->for($user->type),
+            fn (Report $report) => ! $user->isType(UserType::Admin) || $user->can('reports.'.$report->key()),
+        );
     }
 }

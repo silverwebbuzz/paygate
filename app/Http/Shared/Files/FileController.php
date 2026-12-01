@@ -9,6 +9,7 @@ use App\Domain\Payout\Models\PayoutPayment;
 use App\Domain\Platform\Models\StoredFile;
 use App\Domain\Reconciliation\Models\StatementImport;
 use App\Domain\Reporting\Models\ReportExport;
+use App\Domain\Reporting\ReportCatalog;
 use App\Domain\Transaction\Models\Chargeback;
 use App\Domain\Transaction\Models\PayoutReturn;
 use App\Domain\Transaction\Models\Transaction;
@@ -51,8 +52,11 @@ class FileController extends Controller
             $owner instanceof StatementImport => $file->purpose === 'statement'
                 && $viewer->can('statements.view')
                 && ReconciliationScope::allows($viewer, $owner->branch_id),
-            // Report exports: only the person who exported.
-            $owner instanceof ReportExport => $file->purpose === 'export' && $owner->user_id === $viewer->id,
+            // Report exports: only the person who exported, while their role
+            // still has that report.
+            $owner instanceof ReportExport => $file->purpose === 'export'
+                && $owner->user_id === $viewer->id
+                && isset(app(ReportCatalog::class)->forUser($viewer)[$owner->report]),
             default => false,
         };
 

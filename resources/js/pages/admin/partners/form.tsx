@@ -173,7 +173,7 @@ function initial(partner: ExistingPartner | null): PartnerForm {
         allow_upi: flag('allow_upi', true),
         allow_bank_transfer: flag('allow_bank_transfer', true),
         is_h2h_enabled: flag('is_h2h_enabled', false),
-        session_ttl_minutes: text(p.session_ttl_minutes, '15'),
+        session_ttl_minutes: text(p.session_ttl_minutes, '5'),
         deposit_min_amount: text(p.deposit_min_amount, NO_LIMIT),
         deposit_max_amount: text(p.deposit_max_amount, NO_LIMIT),
         deposit_daily_limit: text(p.deposit_daily_limit, NO_LIMIT),

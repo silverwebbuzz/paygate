@@ -69,6 +69,21 @@ enum Permission: string
     case ReportsView = 'reports.view';
     case ReportsExport = 'reports.export';
 
+    // One per admin report: 'reports.' + its key in ReportCatalog. ReportsView
+    // opens Reports; these say which reports (client request 2026-12-01).
+    case ReportsBranchDeposits = 'reports.branch_deposits';
+    case ReportsPartnerDeposits = 'reports.partner_deposits';
+    case ReportsBranchWithdrawals = 'reports.branch_withdrawals';
+    case ReportsPartnerWithdrawals = 'reports.partner_withdrawals';
+    case ReportsPayins = 'reports.payins';
+    case ReportsPayouts = 'reports.payouts';
+    case ReportsPartners = 'reports.partners';
+    case ReportsBranches = 'reports.branches';
+    case ReportsPairs = 'reports.pairs';
+    case ReportsCommission = 'reports.commission';
+    case ReportsBalances = 'reports.balances';
+    case ReportsSettlements = 'reports.settlements';
+
     case ApiKeysView = 'api_keys.view';
     case ApiKeysCreate = 'api_keys.create';
     case ApiKeysDelete = 'api_keys.delete';
@@ -130,8 +145,27 @@ enum Permission: string
             self::ReversalsApprove => [UserType::Admin],
             // Settlements are calculated and ticked by Admin only.
             self::SettlementsCreate, self::SettlementsUpdate => [UserType::Admin],
-            default => $types,
+            // Branches and partners have no Reports pages.
+            default => $this->isReport() ? [UserType::Admin] : $types,
         };
+    }
+
+    /**
+     * Whether this is the permission for one report.
+     */
+    public function isReport(): bool
+    {
+        return $this->menu() === Menu::Reports && ! in_array($this, [self::ReportsView, self::ReportsExport], true);
+    }
+
+    /**
+     * The permissions for every single report.
+     *
+     * @return list<self>
+     */
+    public static function reports(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $permission) => $permission->isReport()));
     }
 
     public function allowedFor(UserType $type): bool

@@ -1620,7 +1620,8 @@ export const GUIDE: GuideSection[] = [
             {
                 kind: 'points',
                 items: [
-                    'On live, every Admin and Branch user needs two-factor login (an authenticator app code). The testbox and sandbox servers don’t use 2FA.',
+                    'On live, every user (Admin, Branch and Partner) needs two-factor login (an authenticator app code). At the first login a step-by-step page helps them set it up. The testbox and sandbox servers don’t use 2FA.',
+                    'An admin role can be limited to some reports: choose them in **New role**, or under **Reports** in the Roles & Permissions grid.',
                     'Only Admin can **Reset two-factor** (Users › View details), for any user, including partner and branch users who lost their phone.',
                     'One login at a time: signing in on another browser or computer logs the older one out.',
                     'Some actions need a second person, e.g. a chargeback is approved by someone other than the person who raised it.',

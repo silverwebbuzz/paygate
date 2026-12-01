@@ -50,7 +50,7 @@ class GenerateReportExport implements ShouldQueue
         $relative = 'exports/tmp/'.Str::uuid()->toString().'.'.$export->format;
 
         try {
-            $report = $catalog->find($export->user->type, $export->report) ?? throw new \RuntimeException('This report is not available to you.');
+            $report = $catalog->forUser($export->user)[$export->report] ?? throw new \RuntimeException('This report is not available to you.');
             $parameters = $export->parameters;
             $period = Period::between(CarbonImmutable::parse($parameters['from']), CarbonImmutable::parse($parameters['to']), $parameters['range']);
 

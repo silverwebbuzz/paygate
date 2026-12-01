@@ -1,6 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Check, Lock, Search } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { toast } from 'sonner';
 import { PgButton } from '@/components/pg/button';
 import { ConfirmDialog } from '@/components/pg/confirm-dialog';
@@ -59,6 +59,24 @@ const SPECIAL_LABELS: Record<string, string> = {
     resolve: 'Resolve',
     export: 'Export',
 };
+
+/** One permission per report, named as in the Reports menu. */
+const REPORT_LABELS: Record<string, string> = {
+    'reports.branch_deposits': 'Branch Deposit Report',
+    'reports.partner_deposits': 'Partner Deposit Report',
+    'reports.branch_withdrawals': 'Branch Withdrawal Report',
+    'reports.partner_withdrawals': 'Partner Withdrawal Report',
+    'reports.payins': 'Pay-ins Report',
+    'reports.payouts': 'Payouts Report',
+    'reports.partners': 'Partner-wise Report',
+    'reports.branches': 'Branch-wise Report',
+    'reports.pairs': 'Partner ↔ Branch Report',
+    'reports.commission': 'Commission Report',
+    'reports.balances': 'Balances Report',
+    'reports.settlements': 'Settlements Report',
+};
+
+const isReport = (value: string) => value in REPORT_LABELS;
 
 const TYPE_TABS: { key: PortalType; label: string }[] = [
     { key: 'admin', label: 'Admin roles' },
@@ -119,6 +137,29 @@ export default function RolesIndex({
         values
             .filter((value) => grantable.includes(value))
             .forEach((value) => (on ? next.add(value) : next.delete(value)));
+
+        // Reports › View goes with the single reports (admin roles): ticking
+        // it ticks them all, unticking it clears them; one report needs View,
+        // and without any there is nothing to view or export.
+        const reports = available.filter(isReport);
+
+        if (reports.length > 0) {
+            if (values.includes('reports.view') && !values.some(isReport)) {
+                reports
+                    .filter((value) => grantable.includes(value))
+                    .forEach((value) =>
+                        on ? next.add(value) : next.delete(value),
+                    );
+            }
+
+            if (reports.some((value) => next.has(value))) {
+                next.add('reports.view');
+            } else {
+                next.delete('reports.view');
+                next.delete('reports.export');
+            }
+        }
+
         setGranted(next);
     };
 
@@ -325,6 +366,18 @@ export default function RolesIndex({
                 type={type}
                 role={current}
                 permissions={[...granted]}
+                reports={available.filter(
+                    (value) => isReport(value) && grantable.includes(value),
+                )}
+                onCreated={(props) => {
+                    // Open the new role, so its permissions are ticked and
+                    // not those of the role that was open before.
+                    const created = props.roles.find(
+                        (role) => role.id === props.selected,
+                    );
+
+                    if (created) selectRole(created, true);
+                }}
                 onClose={() => setDialog(null)}
             />
 
@@ -398,8 +451,10 @@ function PermissionGrid({
                     {menus.map((menu, index) => {
                         const values = menu.permissions.map((p) => p.value);
                         const all = values.every((value) => granted.has(value));
+                        const reports = values.filter(isReport);
                         const specials = menu.permissions.filter(
                             (p) =>
+                                !isReport(p.value) &&
                                 !COLUMNS.some(
                                     ([action]) => action === p.action,
                                 ),
@@ -409,106 +464,174 @@ function PermissionGrid({
                             menus[index - 1].group !== menu.group;
 
                         return (
-                            <tr key={menu.key} className="hover:bg-sf2">
-                                <td className="border-b border-ln2 px-4 py-[7px]">
-                                    {showGroup && (
-                                        <span className="block text-[11px] text-tx3">
-                                            {menu.group}
-                                        </span>
-                                    )}
-                                    {menu.label}
-                                </td>
-                                <td className="border-b border-ln2 p-[7px] text-center">
-                                    <Cell
-                                        label={`All ${menu.label}`}
-                                        checked={all}
-                                        disabled={
-                                            !editable ||
-                                            !values.some((value) =>
-                                                grantable.includes(value),
-                                            )
-                                        }
-                                        onClick={() => onToggle(values, !all)}
-                                    />
-                                </td>
-                                {COLUMNS.map(([action, label]) => {
-                                    const permission = menu.permissions.find(
-                                        (p) => p.action === action,
-                                    );
-
-                                    return (
-                                        <td
-                                            key={action}
-                                            className="border-b border-ln2 p-[7px] text-center"
-                                        >
-                                            {permission ? (
-                                                <Cell
-                                                    label={`${label} ${menu.label}`}
-                                                    checked={granted.has(
-                                                        permission.value,
-                                                    )}
-                                                    disabled={
-                                                        !editable ||
-                                                        !grantable.includes(
-                                                            permission.value,
-                                                        )
-                                                    }
-                                                    onClick={() =>
-                                                        onToggle(
-                                                            [permission.value],
-                                                            !granted.has(
-                                                                permission.value,
-                                                            ),
-                                                        )
-                                                    }
-                                                />
-                                            ) : (
-                                                <span className="text-tx3">
-                                                    —
-                                                </span>
-                                            )}
-                                        </td>
-                                    );
-                                })}
-                                <td className="border-b border-ln2 p-[7px]">
-                                    <div className="flex flex-wrap gap-3">
-                                        {specials.map((permission) => (
-                                            <span
-                                                key={permission.value}
-                                                className="inline-flex items-center gap-1.5 text-xs text-tx2"
-                                            >
-                                                <Cell
-                                                    label={`${SPECIAL_LABELS[permission.action] ?? permission.action} ${menu.label}`}
-                                                    checked={granted.has(
-                                                        permission.value,
-                                                    )}
-                                                    disabled={
-                                                        !editable ||
-                                                        !grantable.includes(
-                                                            permission.value,
-                                                        )
-                                                    }
-                                                    onClick={() =>
-                                                        onToggle(
-                                                            [permission.value],
-                                                            !granted.has(
-                                                                permission.value,
-                                                            ),
-                                                        )
-                                                    }
-                                                />
-                                                {SPECIAL_LABELS[
-                                                    permission.action
-                                                ] ?? permission.action}
+                            <Fragment key={menu.key}>
+                                <tr className="hover:bg-sf2">
+                                    <td className="border-b border-ln2 px-4 py-[7px]">
+                                        {showGroup && (
+                                            <span className="block text-[11px] text-tx3">
+                                                {menu.group}
                                             </span>
-                                        ))}
-                                    </div>
-                                </td>
-                            </tr>
+                                        )}
+                                        {menu.label}
+                                    </td>
+                                    <td className="border-b border-ln2 p-[7px] text-center">
+                                        <Cell
+                                            label={`All ${menu.label}`}
+                                            checked={all}
+                                            disabled={
+                                                !editable ||
+                                                !values.some((value) =>
+                                                    grantable.includes(value),
+                                                )
+                                            }
+                                            onClick={() =>
+                                                onToggle(values, !all)
+                                            }
+                                        />
+                                    </td>
+                                    {COLUMNS.map(([action, label]) => {
+                                        const permission =
+                                            menu.permissions.find(
+                                                (p) => p.action === action,
+                                            );
+
+                                        return (
+                                            <td
+                                                key={action}
+                                                className="border-b border-ln2 p-[7px] text-center"
+                                            >
+                                                {permission ? (
+                                                    <Cell
+                                                        label={`${label} ${menu.label}`}
+                                                        checked={granted.has(
+                                                            permission.value,
+                                                        )}
+                                                        disabled={
+                                                            !editable ||
+                                                            !grantable.includes(
+                                                                permission.value,
+                                                            )
+                                                        }
+                                                        onClick={() =>
+                                                            onToggle(
+                                                                [
+                                                                    permission.value,
+                                                                ],
+                                                                !granted.has(
+                                                                    permission.value,
+                                                                ),
+                                                            )
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <span className="text-tx3">
+                                                        —
+                                                    </span>
+                                                )}
+                                            </td>
+                                        );
+                                    })}
+                                    <td className="border-b border-ln2 p-[7px]">
+                                        <div className="flex flex-wrap gap-3">
+                                            {specials.map((permission) => (
+                                                <span
+                                                    key={permission.value}
+                                                    className="inline-flex items-center gap-1.5 text-xs text-tx2"
+                                                >
+                                                    <Cell
+                                                        label={`${SPECIAL_LABELS[permission.action] ?? permission.action} ${menu.label}`}
+                                                        checked={granted.has(
+                                                            permission.value,
+                                                        )}
+                                                        disabled={
+                                                            !editable ||
+                                                            !grantable.includes(
+                                                                permission.value,
+                                                            )
+                                                        }
+                                                        onClick={() =>
+                                                            onToggle(
+                                                                [
+                                                                    permission.value,
+                                                                ],
+                                                                !granted.has(
+                                                                    permission.value,
+                                                                ),
+                                                            )
+                                                        }
+                                                    />
+                                                    {SPECIAL_LABELS[
+                                                        permission.action
+                                                    ] ?? permission.action}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {reports.length > 0 && (
+                                    <tr>
+                                        <td
+                                            colSpan={COLUMNS.length + 3}
+                                            className="border-b border-ln2 bg-sf2 px-4 py-3"
+                                        >
+                                            <ReportChoices
+                                                reports={reports}
+                                                chosen={granted}
+                                                disabled={(value) =>
+                                                    !editable ||
+                                                    !grantable.includes(value)
+                                                }
+                                                onToggle={onToggle}
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
+                            </Fragment>
                         );
                     })}
                 </tbody>
             </table>
+        </div>
+    );
+}
+
+/** Which reports the role can open. */
+function ReportChoices({
+    reports,
+    chosen,
+    disabled = () => false,
+    onToggle,
+}: {
+    reports: string[];
+    chosen: Set<string>;
+    disabled?: (value: string) => boolean;
+    onToggle: (values: string[], on: boolean) => void;
+}) {
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="text-xs font-medium text-tx2">
+                Reports this role can see ·{' '}
+                {reports.filter((value) => chosen.has(value)).length} of{' '}
+                {reports.length}
+            </div>
+            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                {reports.map((value) => (
+                    <span
+                        key={value}
+                        className="inline-flex items-center gap-1.5 text-xs text-tx2"
+                    >
+                        <Cell
+                            label={REPORT_LABELS[value]}
+                            checked={chosen.has(value)}
+                            disabled={disabled(value)}
+                            onClick={() =>
+                                onToggle([value], !chosen.has(value))
+                            }
+                        />
+                        {REPORT_LABELS[value]}
+                    </span>
+                ))}
+            </div>
         </div>
     );
 }
@@ -549,14 +672,20 @@ function RoleDialog({
     type,
     role,
     permissions,
+    reports,
+    onCreated,
     onClose,
 }: {
     mode: null | 'create' | 'duplicate' | 'edit';
     type: PortalType;
     role: Role | undefined;
     permissions: string[];
+    /** The single reports a new role can be given (admin roles only). */
+    reports: string[];
+    onCreated: (props: Props) => void;
     onClose: () => void;
 }) {
+    const [chosen, setChosen] = useState<Set<string>>(() => new Set());
     const form = useForm({
         name:
             mode === 'edit'
@@ -588,9 +717,20 @@ function RoleDialog({
             user_type: type,
             name: data.name,
             description: data.description,
-            permissions: mode === 'duplicate' ? (role?.permissions ?? []) : [],
+            permissions:
+                mode === 'duplicate'
+                    ? (role?.permissions ?? [])
+                    : chosen.size > 0
+                      ? ['reports.view', ...chosen]
+                      : [],
         }));
-        form.post(rolesRoutes.store().url, options);
+        form.post(rolesRoutes.store().url, {
+            ...options,
+            onSuccess: (page) => {
+                onClose();
+                onCreated(page.props as unknown as Props);
+            },
+        });
     };
 
     const errors = form.errors as Record<string, string | undefined>;
@@ -602,7 +742,9 @@ function RoleDialog({
             title={mode ? titles[mode] : ''}
             description={
                 mode === 'create'
-                    ? `A new ${type} role starts with no permissions; tick them in the grid afterwards.`
+                    ? reports.length > 0
+                        ? `Choose the reports here. Tick all other permissions in the grid afterwards.`
+                        : `A new ${type} role starts with no permissions; tick them in the grid afterwards.`
                     : mode === 'duplicate'
                       ? 'The new role starts with the same permissions.'
                       : undefined
@@ -651,6 +793,22 @@ function RoleDialog({
                         <option value="inactive">Inactive</option>
                     </SelectInput>
                 </Field>
+            )}
+            {mode === 'create' && reports.length > 0 && (
+                <ReportChoices
+                    reports={reports}
+                    chosen={chosen}
+                    onToggle={(values, on) =>
+                        setChosen((before) => {
+                            const next = new Set(before);
+                            values.forEach((value) =>
+                                on ? next.add(value) : next.delete(value),
+                            );
+
+                            return next;
+                        })
+                    }
+                />
             )}
             {errors.permissions && (
                 <p className="text-xs text-er">{errors.permissions}</p>

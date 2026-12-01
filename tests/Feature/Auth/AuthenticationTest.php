@@ -47,7 +47,7 @@ class AuthenticationTest extends TestCase
 
     public function test_a_page_from_another_portal_is_not_used_after_login()
     {
-        $user = User::factory()->partner()->create();
+        $user = User::factory()->partner()->withoutTwoFactor()->create();
 
         $response = $this->withSession(['url.intended' => url('/admin/partners')])
             ->post(route('login.store'), [
@@ -61,7 +61,7 @@ class AuthenticationTest extends TestCase
 
     public function test_a_page_from_the_users_own_portal_is_kept_after_login()
     {
-        $user = User::factory()->partner()->create();
+        $user = User::factory()->partner()->withoutTwoFactor()->create();
 
         $response = $this->withSession(['url.intended' => url('/partner/payins')])
             ->post(route('login.store'), [

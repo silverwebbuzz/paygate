@@ -10,6 +10,7 @@ use App\Domain\Core\Rbac\Models\Role;
 use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Notification\Enums\Alert;
 use App\Domain\Partner\Models\Partner;
+use App\Support\TwoFactor;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -76,6 +77,17 @@ class User extends Authenticatable implements PasskeyUser
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
+    }
+
+    /**
+     * Whether this user must set up 2FA before using their portal: everyone
+     * (partners too since 2026-12-01) where 2FA is on (App\Support\TwoFactor).
+     */
+    public function mustSetUpTwoFactor(): bool
+    {
+        return TwoFactor::on()
+            && config('paygate.auth.enforce_two_factor')
+            && ! $this->hasEnabledTwoFactorAuthentication();
     }
 
     public function isType(UserType $type): bool

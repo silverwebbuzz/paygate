@@ -150,25 +150,24 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
         blocks: [
             shot(
                 '35-security',
-                'Profile & settings › Security: change your password and turn on 2FA.',
+                'Profile & settings › Security: change your password here later. The 2FA setup page opens by itself at your first login.',
             ),
             {
                 kind: 'steps',
                 title: 'Turn on 2FA',
                 items: [
-                    'If the portal says **“Set up two-factor authentication to continue”**, you are already on the right page. Otherwise open **Profile & settings › Security** (it asks your password once).',
-                    'Install an authenticator app on your phone (Google Authenticator or Microsoft Authenticator).',
-                    'Click **Enable 2FA**. A QR code appears.',
+                    'Log in. The **Secure your login** page opens by itself. Your password stays the same.',
+                    'Install an authenticator app on your phone (Google Authenticator or Microsoft Authenticator), then click **Next**. A QR code appears.',
                     'In the app tap **+** › **Scan a QR code**, and scan it.',
-                    'Type the 6-digit code from the app and confirm.',
-                    'Save the **recovery codes** somewhere safe (on paper). Each one works once if you lose your phone.',
+                    'Click **Next**, type the 6-digit code from the app and click **Finish**.',
+                    'Save the **recovery codes** somewhere safe (on paper). Each one works once if you lose your phone. Tick **I have saved these codes** and click **Go to dashboard**.',
                 ],
             },
             {
                 kind: 'steps',
-                title: 'Change your password',
+                title: 'Change your password (only if you want to)',
                 items: [
-                    'On the same page, type your **Current password**.',
+                    'Open **Profile & settings › Security** (it may ask your password first) and type your **Current password**.',
                     'Type the **New password** twice (at least 6 characters).',
                     'Click **Save**.',
                 ],

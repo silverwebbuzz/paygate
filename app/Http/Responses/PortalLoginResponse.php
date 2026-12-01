@@ -14,13 +14,20 @@ class PortalLoginResponse implements LoginResponse, TwoFactorLoginResponse
 {
     public function toResponse($request): Response
     {
+        $user = $request->user();
+
+        // They just typed their password: the 2FA setup page, which they go
+        // to next, doesn't ask for it again.
+        if ($user instanceof User && $request->filled('password') && $user->mustSetUpTwoFactor()) {
+            $request->session()->passwordConfirmed();
+        }
+
         if ($request->wantsJson()) {
             return $request->routeIs('two-factor.login*')
                 ? new JsonResponse('', 204)
                 : response()->json(['two_factor' => false]);
         }
 
-        $user = $request->user();
         $intended = $request->session()->get('url.intended');
 
         if ($user instanceof User && is_string($intended) && ! self::belongsTo($user->type, $intended)) {

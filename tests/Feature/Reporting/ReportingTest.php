@@ -3,12 +3,16 @@
 namespace Tests\Feature\Reporting;
 
 use App\Domain\Branch\Models\Branch;
+use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
+use App\Domain\Core\Rbac\Enums\Permission;
+use App\Domain\Core\Rbac\Models\Role;
 use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Reporting\Actions\ManageReportExports;
 use App\Domain\Reporting\Jobs\GenerateReportExport;
 use App\Domain\Reporting\Models\ReportExport;
 use App\Domain\Reporting\Period;
+use App\Domain\Reporting\ReportCatalog;
 use App\Http\Middleware\EnforceSectionRollout;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -249,6 +253,50 @@ class ReportingTest extends TestCase
         $this->actingAs($partnerUser)->get(route('partner.reports.show', ['report' => 'payins']))->assertNotFound();
         $owner = User::factory()->branch(SystemRoles::BRANCH_OWNER, $this->branch)->withTwoFactor()->create();
         $this->actingAs($owner)->get(route('branch.reports.show', ['report' => 'pairs']))->assertNotFound();
+    }
+
+    public function test_an_admin_role_opens_and_exports_only_its_chosen_reports()
+    {
+        $role = Role::create(['user_type' => UserType::Admin, 'name' => 'Report desk', 'is_system' => false, 'status' => 'active']);
+        $role->syncPermissions([Permission::ReportsView, Permission::ReportsExport, Permission::ReportsPayins]);
+        $user = User::factory()->admin()->withTwoFactor()->create(['role_id' => $role->id]);
+        $fresh = fn (): User => User::query()->findOrFail($user->id);
+
+        // The first chosen report opens; the others can't be opened or exported by link.
+        $this->actingAs($fresh())->get(route('admin.reports.index'))->assertRedirect(route('admin.reports.show', ['report' => 'payins']));
+        $this->actingAs($fresh())->get(route('admin.reports.show', ['report' => 'payins', 'range' => 'today']))->assertOk();
+        $this->actingAs($fresh())->get(route('admin.reports.show', ['report' => 'commission', 'range' => 'today']))->assertForbidden();
+        $this->actingAs($fresh())->post(route('admin.reports.export'), ['report' => 'commission', 'format' => 'csv', 'range' => 'today'])->assertSessionHasErrors('report');
+        $this->actingAs($fresh())->post(route('admin.reports.export'), ['report' => 'payins', 'format' => 'csv', 'range' => 'today'])->assertSessionHasNoErrors();
+        $export = ReportExport::sole();
+        app()->call([new GenerateReportExport($export->id), 'handle']);
+        $this->actingAs($fresh())->get(route('files.show', $export->refresh()->file_id))->assertOk();
+
+        // Taken away: the earlier file can't be downloaded either, and a waiting export fails.
+        $this->actingAs($fresh())->post(route('admin.reports.export'), ['report' => 'payins', 'format' => 'xlsx', 'range' => 'today'])->assertSessionHasNoErrors();
+        $role->syncPermissions([Permission::ReportsView, Permission::ReportsExport]);
+        $this->actingAs($fresh())->get(route('files.show', $export->file_id))->assertNotFound();
+        $this->actingAs($fresh())->get(route('admin.reports.index'))->assertForbidden();
+        $waiting = ReportExport::where('format', 'xlsx')->sole();
+        app()->call([new GenerateReportExport($waiting->id), 'handle']);
+        $this->assertSame('failed', $waiting->refresh()->status);
+    }
+
+    public function test_every_admin_report_has_its_own_permission_and_existing_roles_keep_them_all()
+    {
+        $this->assertEqualsCanonicalizing(
+            array_map(fn (string $key) => 'reports.'.$key, array_keys(app(ReportCatalog::class)->for(UserType::Admin))),
+            array_map(fn (Permission $permission) => $permission->value, Permission::reports()),
+        );
+
+        // A role from before: only reports.view. The migration gives it every report.
+        $role = Role::create(['user_type' => UserType::Admin, 'name' => 'Old role', 'is_system' => false, 'status' => 'active']);
+        $role->syncPermissions([Permission::ReportsView]);
+        $none = Role::create(['user_type' => UserType::Admin, 'name' => 'No reports', 'is_system' => false, 'status' => 'active']);
+        (require database_path('migrations/2026_12_01_100002_add_report_permissions.php'))->up();
+
+        $this->assertCount(1 + count(Permission::reports()), Role::findOrFail($role->id)->permissionValues());
+        $this->assertSame([], Role::findOrFail($none->id)->permissionValues());
     }
 
     public function test_exports_are_prepared_downloaded_by_their_owner_only_and_deleted_after_seven_days()
