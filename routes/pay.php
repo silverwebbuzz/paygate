@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Checkout\CheckoutController;
+use App\Http\Checkout\WithdrawalLinkController;
 use App\Http\Shared\Legal\LegalPageController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,4 +21,10 @@ Route::controller(CheckoutController::class)->prefix('p/{token}')->name('checkou
     Route::post('method', 'method')->middleware('throttle:checkout-method')->name('method');
     Route::post('change-account', 'changeAccount')->middleware('throttle:checkout-method')->name('change-account');
     Route::post('proof', 'proof')->middleware('throttle:checkout-proof')->name('proof');
+});
+
+// Withdrawal links (offline partners): the customer enters where to be paid.
+Route::controller(WithdrawalLinkController::class)->prefix('w/{token}')->name('withdraw.')->group(function () {
+    Route::get('/', 'show')->middleware('throttle:checkout')->name('show');
+    Route::post('/', 'submit')->middleware('throttle:checkout-proof')->name('submit');
 });

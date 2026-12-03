@@ -72,6 +72,7 @@ class PartnerController extends Controller
                 'id' => $partner->id,
                 'name' => $partner->name,
                 'code' => $partner->code,
+                'partner_type' => $partner->partner_type,
                 'return_url' => $partner->return_url,
                 'status' => $partner->status->value,
                 'is_payin_enabled' => $partner->is_payin_enabled,
@@ -252,7 +253,7 @@ class PartnerController extends Controller
             'payin_webhook_url', 'payout_webhook_url', 'api_version', 'is_payin_enabled', 'manual_payment_type',
             'allow_qr', 'allow_upi', 'allow_bank_transfer', 'is_h2h_enabled', 'session_ttl_minutes',
             'payout_limit_type', 'is_payout_enabled', 'withdraw_url', 'payout_group', 'is_auto_withdrawal',
-            'is_partial_withdrawal',
+            'is_partial_withdrawal', 'partner_type', 'link_ttl_minutes',
         ]);
 
         foreach (['deposit_min_amount', 'deposit_max_amount', 'deposit_daily_limit', 'withdrawal_min_amount', 'withdrawal_max_amount', 'withdrawal_daily_limit'] as $field) {
@@ -341,6 +342,8 @@ class PartnerController extends Controller
             'is_auto_withdrawal' => $partner->is_auto_withdrawal,
             'is_partial_withdrawal' => $partner->is_partial_withdrawal,
             'session_ttl_minutes' => $partner->session_ttl_minutes,
+            'partner_type' => $partner->partner_type,
+            'link_ttl_minutes' => $partner->link_ttl_minutes,
             'verified_at' => $partner->verified_at?->toIso8601String(),
             'created_at' => $partner->created_at?->toIso8601String(),
             'keys' => $partner->apiKeys()->orderByDesc('created_at')->limit(10)->get()->map(fn (PartnerApiKey $key) => [

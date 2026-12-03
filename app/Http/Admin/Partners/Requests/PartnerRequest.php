@@ -34,12 +34,15 @@ class PartnerRequest extends FormRequest
     public function rules(): array
     {
         $url = ['nullable', 'string', 'max:255', app()->isLocal() ? 'url:http,https' : 'url:https'];
-        $requiredUrl = ['required', ...array_slice($url, 1)];
+        // Offline partners (payment links, no website) have no URLs to call.
+        $requiredUrl = $this->input('partner_type') === 'offline' ? $url : ['required', ...array_slice($url, 1)];
         $amount = ['required', 'string', Money::LIMIT_RULE];
         $rate = ['nullable', 'string', 'regex:'.RatePercent::PATTERN, 'numeric', 'max:100'];
 
         return [
             // 1. Basic information
+            // Sent by the wizard; left out, the partner stays as it is (new: online).
+            'partner_type' => ['sometimes', 'required', Rule::in(['online', 'offline'])],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:30', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/', Rule::unique('partners', 'code')->ignore($this->partner()?->id)],
             'description' => ['nullable', 'string', 'max:1000'],
@@ -60,6 +63,7 @@ class PartnerRequest extends FormRequest
             'allow_bank_transfer' => ['boolean'],
             'is_h2h_enabled' => ['boolean'],
             'session_ttl_minutes' => ['required', 'integer', 'between:1,1440'],
+            'link_ttl_minutes' => ['sometimes', 'required', 'integer', 'between:1,1440'],
             'deposit_min_amount' => $amount,
             'deposit_max_amount' => $amount,
             'deposit_daily_limit' => $amount,
@@ -130,6 +134,7 @@ class PartnerRequest extends FormRequest
         $data = $this->safe()->only([
             'name', 'description', 'return_url', 'callback_url', 'payin_webhook_url', 'payout_webhook_url',
             'manual_payment_type', 'session_ttl_minutes', 'payout_limit_type', 'withdraw_url', 'payout_group',
+            'partner_type', 'link_ttl_minutes',
         ]);
 
         foreach (['is_payin_enabled', 'allow_qr', 'allow_upi', 'allow_bank_transfer', 'is_h2h_enabled', 'is_payout_enabled', 'is_auto_withdrawal', 'is_partial_withdrawal'] as $flag) {

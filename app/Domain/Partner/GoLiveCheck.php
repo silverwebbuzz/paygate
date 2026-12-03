@@ -25,11 +25,13 @@ class GoLiveCheck
      */
     public function check(Partner $partner): array
     {
+        // Offline partners (payment links, no website) need none of these.
+        $online = ! $partner->isOffline();
         $fields = [
-            'return_url' => ['Return page (after payment)', true],
-            'callback_url' => ['Pay-in callback', true],
-            'payin_webhook_url' => ['Pay-in webhook', true],
-            'payout_webhook_url' => ['Payout webhook', (bool) $partner->is_payout_enabled],
+            'return_url' => ['Return page (after payment)', $online],
+            'callback_url' => ['Pay-in callback', $online],
+            'payin_webhook_url' => ['Pay-in webhook', $online],
+            'payout_webhook_url' => ['Payout webhook', $online && $partner->is_payout_enabled],
             'website_url' => ['Website', false],
         ];
 

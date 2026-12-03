@@ -33,9 +33,10 @@ class CreatePayin
 {
     /**
      * @param  array{order_id: string, amount: int, customer: array{id: string, name?: string|null, mobile?: string|null, username?: string|null}, return_url?: string|null, metadata?: array<string, mixed>|null}  $data
+     * @param  array{origin?: string, actor_type?: string, ttl_minutes?: int}  $options  a payment link (offline partners): origin 'link', made by a partner user, open for the link's time
      * @return array{payin: Transaction, session: PaymentSession, created: bool}
      */
-    public function handle(Partner $partner, array $data, ?string $apiKeyId = null): array
+    public function handle(Partner $partner, array $data, ?string $apiKeyId = null, array $options = []): array
     {
         $hash = self::requestHash($data);
 
@@ -48,7 +49,7 @@ class CreatePayin
         $this->ensureAllowed($partner, $data);
 
         try {
-            return DB::transaction(function () use ($partner, $data, $hash, $apiKeyId) {
+            return DB::transaction(function () use ($partner, $data, $hash, $apiKeyId, $options) {
                 $customer = PartnerCustomer::remember($partner, $data['customer']);
 
                 if ($customer->is_blocked) {
@@ -60,7 +61,7 @@ class CreatePayin
                 $payin = Transaction::create([
                     'reference' => Transaction::newPayinReference(),
                     'direction' => 'payin',
-                    'origin' => 'api',
+                    'origin' => $options['origin'] ?? 'api',
                     'partner_id' => $partner->id,
                     'partner_transaction_id' => $data['order_id'],
                     'request_hash' => $hash,
@@ -70,7 +71,7 @@ class CreatePayin
                     'status' => PayinStatus::Created->value,
                     'return_url' => $data['return_url'] ?? null,
                     'metadata' => $data['metadata'] ?? null,
-                    'expires_at' => now()->addMinutes($partner->session_ttl_minutes),
+                    'expires_at' => now()->addMinutes($options['ttl_minutes'] ?? $partner->session_ttl_minutes),
                 ]);
 
                 $session = new PaymentSession(['transaction_id' => $payin->id, 'status' => 'issued']);
@@ -78,7 +79,7 @@ class CreatePayin
                 $session->token_hash = PaymentSession::hashToken(PaymentSession::tokenFor($session->id));
                 $session->save();
 
-                TransactionEvent::record($payin, 'created', null, $payin->status, 'partner_api', $apiKeyId, null, [
+                TransactionEvent::record($payin, 'created', null, $payin->status, $options['actor_type'] ?? 'partner_api', $apiKeyId, null, [
                     'amount' => $payin->amount,
                     'expires_at' => $payin->expires_at?->toIso8601String(),
                 ]);

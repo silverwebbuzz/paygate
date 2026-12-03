@@ -24,6 +24,9 @@ type Branch = {
 };
 
 type PartnerForm = {
+    /** online = website / API; offline = payment links, no website. */
+    partner_type: string;
+    link_ttl_minutes: string;
     name: string;
     code: string;
     description: string;
@@ -78,7 +81,7 @@ const STEPS: {
     {
         title: 'Basic information',
         description: 'Who the partner is.',
-        fields: ['name', 'code', 'description', 'website_url'],
+        fields: ['partner_type', 'name', 'code', 'description', 'website_url'],
     },
     {
         title: 'API & security',
@@ -103,6 +106,7 @@ const STEPS: {
             'allow_bank_transfer',
             'is_h2h_enabled',
             'session_ttl_minutes',
+            'link_ttl_minutes',
             'deposit_min_amount',
             'deposit_max_amount',
             'deposit_daily_limit',
@@ -158,6 +162,8 @@ function initial(partner: ExistingPartner | null): PartnerForm {
         typeof p[key] === 'boolean' ? (p[key] as boolean) : fallback;
 
     return {
+        partner_type: text(p.partner_type, 'online'),
+        link_ttl_minutes: text(p.link_ttl_minutes, '15'),
         name: text(p.name),
         code: text(p.code),
         description: text(p.description),
@@ -208,6 +214,8 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
     const formRef = useRef<HTMLFormElement>(null);
     const form = useForm<PartnerForm>(initial(partner));
     const { data, setData } = form;
+    // Offline partner: no website, makes payment links in its portal.
+    const offline = data.partner_type === 'offline';
     const errors = form.errors as Partial<Record<string, string>>;
 
     const errorSteps = STEPS.flatMap((s, index) =>
@@ -400,6 +408,35 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                     <div className="grid flex-1 content-start gap-4 sm:grid-cols-2">
                         {step === 0 && (
                             <>
+                                <div className="sm:col-span-2">
+                                    <Field
+                                        label="Partner type"
+                                        required
+                                        hint={
+                                            offline
+                                                ? 'No website: the partner makes payment links in its portal (Payments › Payment Links) and sends them to its customers. No API key, URLs or IPs needed.'
+                                                : 'The partner’s website sends customers to the payment page through the API.'
+                                        }
+                                        error={errors.partner_type}
+                                    >
+                                        <SelectInput
+                                            value={data.partner_type}
+                                            onChange={(event) =>
+                                                setData(
+                                                    'partner_type',
+                                                    event.target.value,
+                                                )
+                                            }
+                                        >
+                                            <option value="online">
+                                                Online (website / API)
+                                            </option>
+                                            <option value="offline">
+                                                Offline (payment links)
+                                            </option>
+                                        </SelectInput>
+                                    </Field>
+                                </div>
                                 {input('name', 'Partner name', {
                                     required: true,
                                     maxLength: 255,
@@ -446,7 +483,17 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                             </>
                         )}
 
-                        {step === 1 && (
+                        {step === 1 && offline && (
+                            <div className="sm:col-span-2">
+                                <Notice tone="info">
+                                    Offline partner: nothing to set here. It has
+                                    no website, so no API key, URLs or allowed
+                                    IPs are needed.
+                                </Notice>
+                            </div>
+                        )}
+
+                        {step === 1 && !offline && (
                             <>
                                 <Field
                                     label="API version"
@@ -543,7 +590,9 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                                 </Field>
                                 {input(
                                     'session_ttl_minutes',
-                                    'Payment page expires after (minutes)',
+                                    offline
+                                        ? 'Time to pay after opening the link (minutes)'
+                                        : 'Payment page expires after (minutes)',
                                     {
                                         type: 'number',
                                         min: 1,
@@ -551,6 +600,18 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                                         required: true,
                                     },
                                 )}
+                                {offline &&
+                                    input(
+                                        'link_ttl_minutes',
+                                        'Link stays open for (minutes)',
+                                        {
+                                            type: 'number',
+                                            min: 1,
+                                            max: 1440,
+                                            required: true,
+                                            hint: 'From when the partner makes the link, if the customer doesn’t open it.',
+                                        },
+                                    )}
                                 {toggle('allow_qr', 'QR code')}
                                 {toggle('allow_upi', 'UPI')}
                                 {toggle('allow_bank_transfer', 'Bank details')}
@@ -717,7 +778,11 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                                     />
                                     <Summary
                                         label="API"
-                                        value={`v1 · ${data.ip_addresses.split(/[\s,]+/).filter(Boolean).length} IPs allowed`}
+                                        value={
+                                            offline
+                                                ? 'Offline partner · payment links, no API'
+                                                : `v1 · ${data.ip_addresses.split(/[\s,]+/).filter(Boolean).length} IPs allowed`
+                                        }
                                     />
                                     <Summary
                                         label="Pay-in"
@@ -754,7 +819,7 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                                         value={`${data.branch_ids.length} mapped`}
                                     />
                                 </dl>
-                                {!editing && (
+                                {!editing && !offline && (
                                     <p className="text-[13px] text-tx2">
                                         An API key is generated when you save.
                                         Its secret is shown once, so have a safe

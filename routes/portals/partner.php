@@ -4,6 +4,7 @@ use App\Http\Partner\Accounts\AccountController;
 use App\Http\Partner\Balance\BalanceController;
 use App\Http\Partner\Developers\ApiLogController;
 use App\Http\Partner\Developers\DeveloperController;
+use App\Http\Partner\PaymentLinks\PaymentLinkController;
 use App\Http\Partner\Profile\BusinessProfileController;
 use App\Http\Shared\Accounts\AccountLogController;
 use App\Http\Shared\Dashboard\DashboardController;
@@ -37,6 +38,12 @@ Route::get('payouts', [TransactionController::class, 'index'])->defaults('direct
 // Under payout-returns/ so Section rollout opens and closes them as one item.
 Route::get('payout-returns', [TransactionController::class, 'index'])->defaults('direction', 'payout')->defaults('group', 'return')->name('payout-returns.index');
 Route::post('payout-returns/payouts/{transaction}', [PayoutReturnController::class, 'store'])->name('payouts.return');
+// Payment Links (offline partners only): deposit and withdrawal links.
+Route::controller(PaymentLinkController::class)->prefix('payment-links')->name('payment-links.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+    Route::post('{link}/cancel', 'cancel')->name('cancel');
+});
 Route::get('balance', [BalanceController::class, 'show'])->name('balance');
 Route::get('accounts', [AccountController::class, 'index'])->name('accounts.index');
 // Short log of those accounts: active / inactive and bank / UPI changes (client request 2026-11-19).

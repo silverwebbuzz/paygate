@@ -31,6 +31,7 @@ import partner, {
 } from '@/routes/partner';
 import partnerAccounts from '@/routes/partner/accounts';
 import partnerDevelopers from '@/routes/partner/developers';
+import partnerPaymentLinks from '@/routes/partner/payment-links';
 import partnerPayoutReturns from '@/routes/partner/payout-returns';
 import partnerUsers from '@/routes/partner/users';
 import { edit as profile } from '@/routes/profile';
@@ -445,6 +446,13 @@ export const PORTAL_NAV: Record<UserType, NavGroup[]> = {
             label: 'Payments',
             icon: Wallet,
             items: [
+                // Offline partners only (the server hides it from website
+                // partners, and the API pages from offline ones).
+                {
+                    label: 'Payment Links',
+                    href: partnerPaymentLinks.index(),
+                    permission: 'payins.view',
+                },
                 { label: 'Deposit', hub: 'deposit' },
                 { label: 'Withdrawal', hub: 'withdrawal' },
                 {

@@ -51,6 +51,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $withdrawal_max_amount
  * @property int|null $withdrawal_daily_limit
  * @property int $session_ttl_minutes
+ * @property string $partner_type online (website / API) or offline (payment links, no website)
+ * @property int $link_ttl_minutes offline partners: how long a new payment link stays open
  * @property CarbonInterface|null $verified_at
  * @property string|null $verified_by
  * @property Carbon|null $created_at
@@ -83,8 +85,18 @@ class Partner extends Model
             'withdrawal_max_amount' => 'integer',
             'withdrawal_daily_limit' => 'integer',
             'session_ttl_minutes' => 'integer',
+            'link_ttl_minutes' => 'integer',
             'verified_at' => 'datetime',
         ];
+    }
+
+    /**
+     * No website: the partner makes payment links in the partner portal
+     * and sends them to its customers itself (client request 2026-12-02).
+     */
+    public function isOffline(): bool
+    {
+        return $this->partner_type === 'offline';
     }
 
     /**

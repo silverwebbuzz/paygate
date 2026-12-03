@@ -118,6 +118,7 @@ class SectionRollout
                 'accounts' => ['label' => 'Bank & UPI Accounts', 'paths' => ['/partner/accounts']],
             ],
             'Payments' => [
+                'payment_links' => ['label' => 'Payment Links (offline partners)', 'paths' => ['/partner/payment-links']],
                 'payins' => ['label' => 'Deposit', 'paths' => ['/partner/payins', '/partner/webhooks']],
                 'payouts' => ['label' => 'Withdrawal', 'paths' => ['/partner/payouts']],
                 'chargebacks' => ['label' => 'Chargebacks', 'paths' => ['/partner/chargebacks']],
@@ -152,6 +153,18 @@ class SectionRollout
     public const RETIRED = [
         'branch' => ['/branch/balance', '/branch/settlements', '/branch/reports'],
         'partner' => ['/partner/balance', '/partner/settlements', '/partner/reports'],
+    ];
+
+    /**
+     * Pages that depend on the partner's type (client request 2026-12-02):
+     * offline partners (no website) have no API pages; website partners
+     * have no Payment Links page. Closed whatever rollout says.
+     *
+     * @var array<string, list<string>>
+     */
+    public const PARTNER_TYPE_HIDDEN = [
+        'offline' => ['/partner/developers', '/partner/api-docs', '/partner/api-logs'],
+        'online' => ['/partner/payment-links'],
     ];
 
     /**
@@ -233,7 +246,7 @@ class SectionRollout
             }
         }
 
-        return $hidden;
+        return array_values(array_unique([...$hidden, ...$this->typeHidden($user)]));
     }
 
     /**
@@ -248,7 +261,7 @@ class SectionRollout
         $portal = $user->type->value;
         $path = '/'.ltrim($path, '/');
 
-        foreach (self::RETIRED[$portal] ?? [] as $prefix) {
+        foreach ([...(self::RETIRED[$portal] ?? []), ...$this->typeHidden($user)] as $prefix) {
             if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
                 return false;
             }
@@ -276,6 +289,22 @@ class SectionRollout
         $state = $this->state();
 
         return $owners === [] || collect($owners)->contains(fn (string $key) => ! $this->closed($state, $portal, $key, $items[$key]));
+    }
+
+    /**
+     * The pages a partner user doesn't have because of the partner's type.
+     *
+     * @return list<string>
+     */
+    private function typeHidden(User $user): array
+    {
+        if ($user->type->value !== 'partner' || $user->partner_id === null) {
+            return [];
+        }
+
+        $type = $user->partner->partner_type ?? 'online';
+
+        return self::PARTNER_TYPE_HIDDEN[$type] ?? [];
     }
 
     /**

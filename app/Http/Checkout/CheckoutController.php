@@ -8,6 +8,7 @@ use App\Domain\Allocation\Exceptions\NoAccountAvailable;
 use App\Domain\Notification\AlertDispatcher;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
+use App\Domain\PaymentLink\Models\PaymentLink;
 use App\Domain\PaymentSession\Models\PaymentSession;
 use App\Domain\Platform\Models\Page;
 use App\Domain\Platform\Settings;
@@ -51,6 +52,12 @@ class CheckoutController extends Controller
                 'client_ip' => $request->ip(),
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
             ])->save();
+
+            // A payment link (offline partner): from opening it, the customer
+            // has the partner's payment time, not the link's whole time.
+            if ($payin->origin === 'link' && $payin->payinStatus()->isOpen() && $payin->expires_at !== null) {
+                $payin->forceFill(['expires_at' => PaymentLink::shortenOnOpen($payin->expires_at, $payin->partner->session_ttl_minutes)])->save();
+            }
         }
 
         $partner = $payin->partner;
@@ -72,7 +79,8 @@ class CheckoutController extends Controller
                 'status' => $payin->status,
                 'method' => $payin->method,
                 'utr' => $payin->customer_utr_normalized,
-                'created_at' => $payin->created_at?->toIso8601String(),
+                // The timer bar starts when a payment link was opened.
+                'created_at' => ($payin->origin === 'link' ? $session->opened_at : $payin->created_at)?->toIso8601String(),
                 'expires_at' => $payin->expires_at?->toIso8601String(),
                 'submitted_at' => $payin->submitted_at?->toIso8601String(),
                 'completed_at' => ($payin->succeeded_at ?? $payin->decided_at)?->toIso8601String(),
@@ -95,6 +103,8 @@ class CheckoutController extends Controller
                 'qr_svg' => $account->is_upi_enabled && $account->is_qr_enabled ? UpiLinks::qrSvg($account, $payin) : null,
             ] : null,
             'return_url' => $this->returnUrl($payin, $partner),
+            // Sent by the partner as a link (no website to go back to).
+            'via_link' => $payin->origin === 'link',
             'proof' => [
                 'max_kb' => (int) config('paygate.payin.proof_max_kb'),
                 'types' => config('paygate.payin.proof_mimes'),

@@ -17,7 +17,8 @@ use Illuminate\Validation\ValidationException;
  * Creates or edits a partner from the Admin wizard in one transaction:
  * profile and settings, allowed IPs, commission rates and branch mapping.
  * A section passed as null is left unchanged (e.g. when the admin lacks the
- * permission for it). A new partner starts as a draft with an API key.
+ * permission for it). A new partner starts as a draft with an API key
+ * (website partners only).
  */
 class ConfigurePartner
 {
@@ -52,7 +53,8 @@ class ConfigurePartner
             if ($partner === null) {
                 $partner = Partner::create([...$attributes, 'status' => OrganisationStatus::Draft]);
                 AuditLog::record('partner.created', $partner, [], $partner->only(array_keys($attributes)), $actor);
-                $secret = $this->issueApiKey->handle($actor, $partner)['secret'];
+                // Offline partners (payment links, no website) get no API key.
+                $secret = $partner->isOffline() ? null : $this->issueApiKey->handle($actor, $partner)['secret'];
             } else {
                 $this->update($actor, $partner, $attributes);
             }

@@ -76,7 +76,8 @@ class ChangePartnerStatus
             $missing[] = __('set the withdrawal commission');
         }
 
-        if (! $partner->activeApiKey()->exists()) {
+        // Offline partners make payment links in the portal: no API key.
+        if (! $partner->isOffline() && ! $partner->activeApiKey()->exists()) {
             $missing[] = __('generate an API key');
         }
 

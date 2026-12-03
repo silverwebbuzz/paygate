@@ -30,6 +30,8 @@ type Row = {
     id: string;
     name: string;
     code: string;
+    /** online = website / API; offline = payment links. */
+    partner_type: string;
     return_url: string | null;
     status: string;
     is_payin_enabled: boolean;
@@ -285,6 +287,11 @@ export default function PartnersIndex({
                         <div className="font-medium">{p.name}</div>
                         <div className="font-mono text-xs text-tx3">
                             {p.code}
+                            {p.partner_type === 'offline' && (
+                                <span className="ml-1.5 rounded bg-sf2 px-1.5 py-px font-sans text-[10.5px] font-medium text-tx2">
+                                    Offline
+                                </span>
+                            )}
                         </div>
                     </div>
                 </div>

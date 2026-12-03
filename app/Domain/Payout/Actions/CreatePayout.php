@@ -31,9 +31,10 @@ class CreatePayout
 
     /**
      * @param  array{order_id: string, amount: int, customer: array{id: string, name?: string|null, mobile?: string|null}, beneficiary: array{type: string, name: string, account_number?: string|null, ifsc?: string|null, bank_name?: string|null, upi_id?: string|null, phone?: string|null}, metadata?: array<string, mixed>|null}  $data
+     * @param  array{origin?: string, actor_type?: string}  $options  a withdrawal link (offline partners): origin 'link', details sent by the customer
      * @return array{payout: Transaction, created: bool}
      */
-    public function handle(Partner $partner, array $data, ?string $apiKeyId = null): array
+    public function handle(Partner $partner, array $data, ?string $apiKeyId = null, array $options = []): array
     {
         $hash = self::requestHash($data);
 
@@ -44,7 +45,7 @@ class CreatePayout
         $this->ensureAllowed($partner, (int) $data['amount']);
 
         try {
-            return DB::transaction(function () use ($partner, $data, $hash, $apiKeyId) {
+            return DB::transaction(function () use ($partner, $data, $hash, $apiKeyId, $options) {
                 $customer = PartnerCustomer::remember($partner, $data['customer']);
 
                 if ($customer->is_blocked) {
@@ -63,7 +64,7 @@ class CreatePayout
                 $payout = Transaction::create([
                     'reference' => Transaction::newPayoutReference(),
                     'direction' => 'payout',
-                    'origin' => 'api',
+                    'origin' => $options['origin'] ?? 'api',
                     'partner_id' => $partner->id,
                     'partner_transaction_id' => $data['order_id'],
                     'request_hash' => $hash,
@@ -91,7 +92,7 @@ class CreatePayout
                     'phone' => $beneficiary['phone'] ?? null,
                 ]);
 
-                TransactionEvent::record($payout, 'assigned', null, $payout->status, 'partner_api', $apiKeyId, null, [
+                TransactionEvent::record($payout, 'assigned', null, $payout->status, $options['actor_type'] ?? 'partner_api', $apiKeyId, null, [
                     'branch_id' => $reservation['branch_id'],
                     'reservation' => $reservation,
                 ]);
@@ -149,7 +150,7 @@ class CreatePayout
         return ['payout' => $existing, 'created' => false];
     }
 
-    private function ensureAllowed(Partner $partner, int $amount): void
+    public function ensureAllowed(Partner $partner, int $amount): void
     {
         if (! $partner->is_payout_enabled) {
             throw new ApiException('payout_disabled', 'Payouts are not enabled for this partner.', 403);

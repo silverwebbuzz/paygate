@@ -53,6 +53,8 @@ type Props = {
         qr_svg: string | null;
     } | null;
     return_url: string | null;
+    /** Sent by the partner as a payment link (offline partner, no website). */
+    via_link: boolean;
     proof: { max_kb: number; types: string[] };
 };
 
@@ -269,7 +271,11 @@ export default function Checkout(props: Props) {
                         <Result
                             tone="expired"
                             title="Payment session expired"
-                            body="Do not transfer to the old account details. Start a new payment from the merchant’s site instead."
+                            body={
+                                props.via_link
+                                    ? `Do not transfer to the old account details. Ask ${partner.name} for a new payment link.`
+                                    : 'Do not transfer to the old account details. Start a new payment from the merchant’s site instead.'
+                            }
                             note={`Already paid before the time ran out? Your money is not lost. Keep your UTR and payment screenshot, and contact ${partner.name} support with Order ID ${payin.order_id}: the payment is checked against the bank and credited.`}
                             rows={[
                                 ['Amount', formatPaise(payin.amount)],
@@ -289,6 +295,17 @@ export default function Checkout(props: Props) {
                                       }
                                     : undefined
                             }
+                        />
+                    )}
+                    {status === 'cancelled' && (
+                        <Result
+                            tone="expired"
+                            title="Payment link cancelled"
+                            body={`${partner.name} cancelled this payment link. Do not transfer any money for it. Ask ${partner.name} for a new link if you still need to pay.`}
+                            rows={[
+                                ['Amount', formatPaise(payin.amount)],
+                                ['Order ID', payin.order_id],
+                            ]}
                         />
                     )}
                 </main>
