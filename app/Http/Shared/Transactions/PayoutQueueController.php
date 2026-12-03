@@ -7,7 +7,6 @@ use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Payout\Actions\ProcessPayout;
 use App\Domain\Payout\PayoutAvailability;
-use App\Domain\Payout\PayoutReservation;
 use App\Domain\Platform\Models\ReasonCode;
 use App\Domain\Reporting\Period;
 use App\Domain\Transaction\Models\Transaction;
@@ -118,7 +117,8 @@ class PayoutQueueController extends Controller
                 return $txn !== null && $actor->can('view', $txn) ? $this->presenter->detail($txn, $actor) : null;
             }),
             // Admin's "Move" dialog, loaded when it opens (?move=<id>): every
-            // branch, and why each one can't take this payout, if it can't.
+            // active branch, mapped or not; no limits apply to Admin's move
+            // (2026-12-03), only a missing withdrawal rate blocks one.
             'move_options' => Inertia::optional(function () use ($request, $actor, $availability) {
                 $payout = $actor->isType(UserType::Admin) && is_string($request->query('move'))
                     ? Transaction::query()->with('partner')->where('direction', 'payout')->find($request->query('move'))
@@ -128,10 +128,8 @@ class PayoutQueueController extends Controller
                     return [];
                 }
 
-                $moving = PayoutReservation::current($payout) === null ? 0 : $payout->amount;
-
                 return array_values(array_filter(
-                    $availability->branches($payout->partner, $payout->amount, $moving),
+                    $availability->moveOptions($payout->partner, $payout->amount),
                     fn (array $branch) => $branch['id'] !== $payout->branch_id,
                 ));
             }),
@@ -197,7 +195,7 @@ class PayoutQueueController extends Controller
         abort_unless($actor->isType(UserType::Admin), 403);
 
         $data = $request->validate([
-            'branch_id' => ['required', 'uuid', Rule::exists('partner_branch_mappings', 'branch_id')->where('partner_id', $transaction->partner_id)],
+            'branch_id' => ['required', 'uuid', Rule::exists('branches', 'id')],
             'reason' => ['required', 'string', 'max:500'],
         ]);
 

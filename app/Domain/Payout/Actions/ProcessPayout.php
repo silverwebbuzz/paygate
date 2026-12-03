@@ -13,7 +13,6 @@ use App\Domain\Notification\AlertDispatcher;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\Payout\Enums\PayoutStatus;
 use App\Domain\Payout\Models\PayoutPayment;
-use App\Domain\Payout\PayoutAvailability;
 use App\Domain\Payout\PayoutReservation;
 use App\Domain\Payout\PayoutRouter;
 use App\Domain\Platform\Models\StoredFile;
@@ -56,7 +55,6 @@ class ProcessPayout
         private QueueWebhook $webhooks,
         private StatementMatcher $matcher,
         private AlertDispatcher $alerts,
-        private PayoutAvailability $availability,
     ) {}
 
     public function start(User $actor, Transaction $payout): Transaction
@@ -247,7 +245,9 @@ class ProcessPayout
 
     /**
      * Admin moves a waiting or in-progress payout to another branch, e.g.
-     * when the branch says it has no money. No balance check.
+     * when the branch says it has no money or is closed. Any active branch,
+     * mapped to the partner or not, with no daily limit, amount range or
+     * balance check (client request 2026-12-03); see PayoutRouter::assignByAdmin().
      */
     public function reassign(User $actor, Transaction $payout, Branch $to, string $reason): Transaction
     {
@@ -266,17 +266,7 @@ class ProcessPayout
             }
 
             $partner = Partner::query()->findOrFail($locked->partner_id);
-            $new = $this->router->assign($partner, $locked->amount, onlyBranchId: $to->id, checkBalance: false);
-
-            if ($new === null) {
-                // Say exactly why (the old hold is already given back here).
-                $why = $this->availability->blockersFor($partner, $locked->amount, $to->id);
-
-                throw ValidationException::withMessages(['branch_id' => __(':branch can’t take it: :why.', [
-                    'branch' => $to->name,
-                    'why' => $why === [] ? __('another payout took its last room just now; try again') : implode('; ', $why),
-                ])]);
-            }
+            $new = $this->router->assignByAdmin($partner, $locked->amount, $to, $actor->id);
 
             $fromBranch = $locked->branch_id;
             $fromStatus = $locked->status;
@@ -286,8 +276,9 @@ class ProcessPayout
                 'from_branch_id' => $fromBranch,
                 'branch_id' => $to->id,
                 'reservation' => $new,
+                'limits_skipped' => true,
             ]);
-            AuditLog::record('payout.reassigned', $locked, ['branch_id' => $fromBranch], ['branch_id' => $to->id, 'reason' => $reason], $actor);
+            AuditLog::record('payout.reassigned', $locked, ['branch_id' => $fromBranch], ['branch_id' => $to->id, 'reason' => $reason, 'note' => 'Admin move: limits skipped'], $actor);
             $this->alerts->payoutAssigned($locked);
             $this->alerts->payoutOnShortBranch($locked, $new);
 

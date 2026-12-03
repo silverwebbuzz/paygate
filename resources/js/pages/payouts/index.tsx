@@ -781,16 +781,14 @@ function ReassignDialog({
     const form = useForm({ branch_id: '', reason: '' });
     const errors = form.errors as Record<string, string | undefined>;
     const ready = options?.filter((branch) => branch.blockers.length === 0);
-    const blocked = options?.filter(
-        (branch) => branch.mapped && branch.blockers.length > 0,
-    );
+    const blocked = options?.filter((branch) => branch.blockers.length > 0);
 
     return (
         <FormDialog
             open
             onOpenChange={(open) => !open && onClose()}
             title={`Move ${payout.reference} to another branch?`}
-            description={`Now with ${payout.branch?.name}. Only branches mapped to ${payout.partner?.name} for withdrawals, within their amount range and today's limits, can take it; the hold moves with it and the payout waits in its "To pay" list.`}
+            description={`Now with ${payout.branch?.name}. You can move it to any active branch, even one not mapped to ${payout.partner?.name}. Daily limits and amount ranges are skipped. The hold moves with it and the payout waits in the new branch's "To pay" list.`}
             submitLabel="Move payout"
             processing={form.processing}
             onSubmit={() =>
@@ -816,6 +814,7 @@ function ReassignDialog({
                     {ready?.map((branch) => (
                         <option key={branch.id} value={branch.id}>
                             {branch.name}
+                            {branch.mapped ? '' : ' (not mapped)'}
                         </option>
                     ))}
                     {blocked && blocked.length > 0 && (
@@ -832,7 +831,7 @@ function ReassignDialog({
             {blocked && blocked.length > 0 && (
                 <div className="rounded-md bg-sf2 px-3 py-2 text-xs text-tx2">
                     <p className="mb-1 font-medium text-tx">
-                        Mapped to {payout.partner?.name}, but can't take it now:
+                        Can't take it now:
                     </p>
                     <ul className="list-disc space-y-0.5 pl-4">
                         {blocked.map((branch) => (

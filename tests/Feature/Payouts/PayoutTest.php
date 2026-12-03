@@ -286,10 +286,9 @@ class PayoutTest extends TestCase
         ])->json('props.move_options'))->keyBy('id');
         $this->assertFalse($options->has($this->branch->id));
         $this->assertSame([], $options[$empty->id]['blockers']);
-        $this->assertSame(['withdrawals are off in its mapping to '.$this->partner->name], $options[$off->id]['blockers']);
+        // Admin's move skips "withdrawals off" and limits (client request 2026-12-03).
+        $this->assertSame([], $options[$off->id]['blockers']);
 
-        $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $off->id, 'reason' => 'x'])
-            ->assertSessionHasErrors(['branch_id' => $off->name.' can’t take it: withdrawals are off in its mapping to '.$this->partner->name.'.']);
         $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $empty->id, 'reason' => 'Branch has no money'])->assertSessionHasNoErrors();
 
         $payout->refresh();
@@ -300,6 +299,55 @@ class PayoutTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'payout.reassigned', 'subject_id' => $payout->id]);
 
         $this->actingAs($this->operator)->post(route('branch.payouts.complete', $payout), $this->transfer(9000, '526812820491'))->assertForbidden();
+    }
+
+    public function test_admin_moves_a_payout_to_any_active_branch_without_limits()
+    {
+        $this->fund($this->branch, 50000);
+        $id = $this->api('POST', '/v1/payouts', $this->body())->json('data.id');
+        $payout = Transaction::where('reference', $id)->firstOrFail();
+        $admin = User::factory()->admin(SystemRoles::ADMIN_OPS)->withTwoFactor()->create();
+
+        // Not mapped, withdrawals off, a tiny daily limit and amount range: Admin can still move it.
+        $other = Branch::factory()->create(['is_withdrawal_enabled' => false, 'withdrawal_daily_limit' => 100, 'withdrawal_max_amount' => 100]);
+        $this->rate('branch', $other->id, 'withdrawal', '2');
+        $noRate = Branch::factory()->create();
+        $closed = Branch::factory()->create(['status' => 'suspended']);
+        $this->rate('branch', $closed->id, 'withdrawal', '2');
+
+        $this->actingAs($admin)->get(route('admin.payouts.index'))->assertOk();
+        $options = collect($this->actingAs($admin)->get(route('admin.payouts.index', ['move' => $payout->id]), [
+            'X-Inertia' => 'true',
+            'X-Inertia-Partial-Component' => 'payouts/index',
+            'X-Inertia-Partial-Data' => 'move_options',
+            'X-Inertia-Version' => Inertia::getVersion(),
+        ])->json('props.move_options'))->keyBy('id');
+        $this->assertSame([], $options[$other->id]['blockers']);
+        $this->assertFalse($options[$other->id]['mapped']);
+        $this->assertSame(['no withdrawal commission rate is set for the branch'], $options[$noRate->id]['blockers']);
+        $this->assertFalse($options->has($closed->id));
+
+        $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $closed->id, 'reason' => 'x'])
+            ->assertSessionHasErrors(['branch_id' => $closed->name.' is not active.']);
+        $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $noRate->id, 'reason' => 'x'])
+            ->assertSessionHasErrors('branch_id');
+
+        $this->actingAs($admin)->post(route('admin.payouts.reassign', $payout), ['branch_id' => $other->id, 'reason' => 'All branches closed'])->assertSessionHasNoErrors();
+
+        $payout->refresh();
+        $this->assertSame($other->id, $payout->branch_id);
+        $this->assertSame(9000 + 450, $this->position($other)['reserved']);
+        // The pair is recorded but inactive, so normal routing never picks it.
+        $this->assertDatabaseHas('partner_branch_mappings', ['partner_id' => $this->partner->id, 'branch_id' => $other->id, 'status' => 'inactive', 'is_withdrawal_enabled' => false, 'is_deposit_enabled' => false]);
+        $this->assertSame(9000, (int) DB::table('usage_counters')->where(['scope_type' => 'branch', 'scope_id' => $other->id, 'direction' => 'withdrawal'])->value('reserved_amount'));
+
+        // The new branch pays it as normal.
+        $operator = User::factory()->branch(SystemRoles::BRANCH_OPERATOR, $other)->withTwoFactor()->create();
+        $this->actingAs($operator)->post(route('branch.payouts.complete', $payout), $this->transfer(9000, '526812820492'))->assertSessionHasNoErrors();
+        $payout->refresh();
+        $this->assertSame('success', $payout->status);
+        $this->assertSame(450, $payout->partner_commission);
+        $this->assertSame(180, $payout->branch_commission);
     }
 
     public function test_admin_filters_the_payout_queue_by_partner_and_branch()

@@ -7,6 +7,7 @@ use App\Domain\Allocation\UsageCounters;
 use App\Domain\Branch\Models\Branch;
 use App\Domain\Commission\CommissionCalculator;
 use App\Domain\Commission\Enums\Direction;
+use App\Domain\Core\Organisation\Enums\OrganisationStatus;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
@@ -60,6 +61,47 @@ class PayoutRouter
         }
 
         return null;
+    }
+
+    /**
+     * Admin moves a payout to one branch (client request 2026-12-03: when
+     * the usual branches are closed, any active branch may pay). No daily
+     * limit, amount range or "withdrawals off" check: the branch only has
+     * to be active and have a withdrawal rate. The amount still counts in
+     * the day's usage. A branch not mapped to the partner gets an inactive
+     * mapping (deposits and withdrawals off), so the pair has its ledger
+     * account, settlement and reports, and normal routing never uses it.
+     *
+     * @return array{branch_id: string, mapping_id: string, ledger_account_id: string, needed: int, fee: int, date: string, amount: int}
+     */
+    public function assignByAdmin(Partner $partner, int $amount, Branch $branch, ?string $actorId): array
+    {
+        if ($branch->status !== OrganisationStatus::Active) {
+            throw ValidationException::withMessages(['branch_id' => __(':branch is not active.', ['branch' => $branch->name])]);
+        }
+
+        $mapping = PartnerBranchMapping::query()
+            ->where(['partner_id' => $partner->id, 'branch_id' => $branch->id])
+            ->lockForUpdate()
+            ->first();
+
+        $fee = $this->fee($mapping ?? new PartnerBranchMapping(['partner_id' => $partner->id, 'branch_id' => $branch->id]), $amount);
+
+        if ($fee === null) {
+            throw ValidationException::withMessages(['branch_id' => __(':branch can’t take it: no withdrawal commission rate is set for :partner or the branch.', ['branch' => $branch->name, 'partner' => $partner->name])]);
+        }
+
+        $mapping ??= PartnerBranchMapping::create([
+            'partner_id' => $partner->id,
+            'branch_id' => $branch->id,
+            'status' => 'inactive',
+            'is_deposit_enabled' => false,
+            'is_withdrawal_enabled' => false,
+            'created_by' => $actorId,
+        ]);
+
+        return $this->tryReserve($partner, $mapping, $amount, $amount + $fee, $fee, enforceLimits: false)
+            ?? throw ValidationException::withMessages(['branch_id' => __('Try again.')]);
     }
 
     public function available(Partner $partner): int
@@ -146,13 +188,13 @@ class PayoutRouter
     /**
      * @return array{branch_id: string, mapping_id: string, ledger_account_id: string, needed: int, fee: int, date: string, amount: int}|null
      */
-    private function tryReserve(Partner $partner, PartnerBranchMapping $mapping, int $amount, int $needed, int $fee): ?array
+    private function tryReserve(Partner $partner, PartnerBranchMapping $mapping, int $amount, int $needed, int $fee, bool $enforceLimits = true): ?array
     {
         $accountId = $this->ledger->account(Ledger::PARTNER_POSITION, $partner->id, $mapping->branch_id);
         $date = UsageCounters::businessDate();
 
         try {
-            return DB::transaction(function () use ($partner, $mapping, $amount, $needed, $fee, $accountId, $date) {
+            return DB::transaction(function () use ($partner, $mapping, $amount, $needed, $fee, $accountId, $date, $enforceLimits) {
                 $this->ledger->hold($accountId, $needed);
 
                 /** @var Branch $branch */
@@ -165,7 +207,7 @@ class PayoutRouter
                 ];
 
                 foreach ($limits as [$type, $id, $limit]) {
-                    if (! $this->usage->reserve($type, $id, $date, Direction::Withdrawal, $amount, $limit)) {
+                    if (! $this->usage->reserve($type, $id, $date, Direction::Withdrawal, $amount, $enforceLimits ? $limit : null)) {
                         throw new LimitReached($type);
                     }
                 }

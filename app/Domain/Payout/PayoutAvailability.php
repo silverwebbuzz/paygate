@@ -67,6 +67,43 @@ class PayoutAvailability
     }
 
     /**
+     * Admin's Move dialog (2026-12-03): every active branch, mapped to the
+     * partner or not. Limits, amount range and "withdrawals off" don't
+     * apply to Admin's move; only a missing withdrawal rate blocks one.
+     *
+     * @return list<array{id: string, code: string, name: string, mapped: bool, blockers: list<string>}>
+     */
+    public function moveOptions(Partner $partner, int $amount): array
+    {
+        $mappings = PartnerBranchMapping::query()->where('partner_id', $partner->id)->get()->keyBy('branch_id');
+        $result = [];
+
+        foreach (DB::table('branches')->where('status', 'active')->orderBy('name')->get(['id', 'code', 'name']) as $row) {
+            $mapping = $mappings->get($row->id);
+            $blockers = [];
+
+            try {
+                $this->commissions->calculate($mapping ?? new PartnerBranchMapping(['partner_id' => $partner->id, 'branch_id' => $row->id]), Direction::Withdrawal, $amount);
+            } catch (ValidationException $exception) {
+                $blockers[] = 'no withdrawal commission rate is set for the '.(str_contains($exception->getMessage(), 'partner') ? 'partner' : 'branch');
+            }
+
+            $result[] = [
+                'id' => (string) $row->id,
+                'code' => (string) $row->code,
+                'name' => (string) $row->name,
+                'mapped' => $mapping?->status === 'active',
+                'blockers' => $blockers,
+            ];
+        }
+
+        // Mapped branches first, then the rest (each by name).
+        usort($result, fn (array $a, array $b) => [$b['mapped'], $a['name']] <=> [$a['mapped'], $b['name']]);
+
+        return $result;
+    }
+
+    /**
      * Why one branch can't take it (empty = it can).
      *
      * @return list<string>

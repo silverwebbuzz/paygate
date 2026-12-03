@@ -821,7 +821,7 @@ export const GUIDE: GuideSection[] = [
                 title: 'Good to know',
                 items: [
                     'The partner can **cancel** a payout (through the API) only before the branch starts it.',
-                    'Admin can **reassign** a payout to another branch before any part is paid.',
+                    'Admin can **move** a payout to any active branch before any part is paid, even one not mapped to the partner. Daily limits and amount ranges do not apply to this move.',
                     'Each branch has a minimum and maximum per payout, and a daily limit. If no branch fits: “No branch available”.',
                     'Each transfer is booked on the day it is recorded, so the daily settlement matches the branch’s bank.',
                 ],

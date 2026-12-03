@@ -23,9 +23,11 @@ class CommissionCalculator
      */
     public function calculate(PartnerBranchMapping $mapping, Direction $direction, int $amount): array
     {
-        $partnerRate = $this->rates->currentRow('mapping', $mapping->id, 'partner', $direction)
+        // An unsaved pair (Admin's move to an unmapped branch, 2026-12-03)
+        // has no pair rate: the partner's and the branch's own rates apply.
+        $partnerRate = (! $mapping->exists ? null : $this->rates->currentRow('mapping', $mapping->id, 'partner', $direction))
             ?? $this->rates->currentRow('partner', $mapping->partner_id, 'partner', $direction);
-        $branchRate = $this->rates->currentRow('mapping', $mapping->id, 'branch', $direction)
+        $branchRate = (! $mapping->exists ? null : $this->rates->currentRow('mapping', $mapping->id, 'branch', $direction))
             ?? $this->rates->currentRow('branch', $mapping->branch_id, 'branch', $direction);
 
         if (! $partnerRate instanceof CommissionRate || ! $branchRate instanceof CommissionRate) {
