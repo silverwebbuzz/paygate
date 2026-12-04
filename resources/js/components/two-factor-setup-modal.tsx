@@ -20,7 +20,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
-import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import { OTP_MAX_LENGTH, submitOtpForm } from '@/hooks/use-two-factor-auth';
 import { confirm } from '@/routes/two-factor';
 
 function GridScanIcon() {
@@ -147,6 +147,7 @@ function TwoFactorVerificationStep({
 }) {
     const [code, setCode] = useState<string>('');
     const pinInputContainerRef = useRef<HTMLDivElement>(null);
+    const codeInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         setTimeout(() => {
@@ -179,6 +180,8 @@ function TwoFactorVerificationStep({
                                 name="code"
                                 maxLength={OTP_MAX_LENGTH}
                                 onChange={setCode}
+                                ref={codeInput}
+                                onComplete={() => submitOtpForm(codeInput)}
                                 disabled={processing}
                                 pattern={REGEXP_ONLY_DIGITS}
                                 autoFocus

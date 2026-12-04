@@ -1,5 +1,6 @@
 import { useHttp } from '@inertiajs/react';
 import { useCallback, useState } from 'react';
+import type { RefObject } from 'react';
 import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
 
 export type UseTwoFactorAuthReturn = {
@@ -18,6 +19,16 @@ export type UseTwoFactorAuthReturn = {
 };
 
 export const OTP_MAX_LENGTH = 6;
+
+/**
+ * Sends the code's form as soon as the 6th digit is typed or pasted, so no
+ * click is needed (the button stays, for a retry). Use as the InputOTP's
+ * onComplete, with a ref on the InputOTP.
+ */
+export function submitOtpForm(input: RefObject<HTMLInputElement | null>): void {
+    // After React has put the last digit in the input the form sends.
+    setTimeout(() => input.current?.form?.requestSubmit(), 0);
+}
 
 export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
     const { submit } = useHttp();

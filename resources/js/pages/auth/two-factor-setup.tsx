@@ -11,7 +11,11 @@ import {
 } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
 import { useClipboard } from '@/hooks/use-clipboard';
-import { OTP_MAX_LENGTH, useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
+import {
+    OTP_MAX_LENGTH,
+    submitOtpForm,
+    useTwoFactorAuth,
+} from '@/hooks/use-two-factor-auth';
 import { cn } from '@/lib/utils';
 import { dashboard, logout } from '@/routes';
 import { confirm, enable } from '@/routes/two-factor';
@@ -252,6 +256,7 @@ function Instructions({ items }: { items: React.ReactNode[] }) {
 
 function CodeStep({ onBack }: { onBack: () => void }) {
     const [code, setCode] = useState('');
+    const codeInput = useRef<HTMLInputElement>(null);
 
     return (
         <Form
@@ -274,6 +279,8 @@ function CodeStep({ onBack }: { onBack: () => void }) {
                         value={code}
                         maxLength={OTP_MAX_LENGTH}
                         onChange={setCode}
+                        ref={codeInput}
+                        onComplete={() => submitOtpForm(codeInput)}
                         disabled={processing}
                         pattern={REGEXP_ONLY_DIGITS}
                         autoFocus
