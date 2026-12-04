@@ -8,18 +8,34 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * The top of each dashboard (client's existing layout): total / successful /
- * failed transactions for one direction, the same three per hour or day, and
- * successful volume per payment method. Admins can narrow it to some
- * partners and branches. Transactions count in the period they were created.
+ * failed / pending transactions for one direction, the first three per hour
+ * or day, and successful volume per payment method. Admins can narrow it to
+ * some partners and branches.
+ *
+ * Which time counts (client decision 2026-12-04, so the dashboard matches the
+ * Withdrawal / Deposit pages and settlement):
+ * - Total: requests created in the period;
+ * - Successful / Failed: decided (paid, approved, failed, declined, expired)
+ *   in the period, the day the money moved, whenever they were created;
+ * - Pending: waiting for a branch right now, from any day (no period).
+ *
  * Live queries, cached for 30 seconds.
  */
 class DashboardOverview
 {
-    /** Count and amount: all, successful, failed (rejected / expired / cancelled / failed). */
-    private const FIGURES = 'COUNT(*) AS total_count, COALESCE(SUM(amount), 0) AS total_amount, '
-        ."COUNT(*) FILTER (WHERE status = 'success') AS success_count, COALESCE(SUM(amount) FILTER (WHERE status = 'success'), 0) AS success_amount, "
+    /** Count and amount of every request created in the period. */
+    private const CREATED = 'COUNT(*) AS total_count, COALESCE(SUM(amount), 0) AS total_amount';
+
+    /** Count and amount: successful, failed (rejected / expired / cancelled / failed); rows decided in the period. */
+    private const DECIDED = "COUNT(*) FILTER (WHERE status = 'success') AS success_count, COALESCE(SUM(amount) FILTER (WHERE status = 'success'), 0) AS success_amount, "
         ."COUNT(*) FILTER (WHERE status IN ('rejected', 'expired', 'cancelled', 'failed')) AS failed_count, "
         ."COALESCE(SUM(amount) FILTER (WHERE status IN ('rejected', 'expired', 'cancelled', 'failed')), 0) AS failed_amount";
+
+    /** Waiting for a branch: customer says paid / on hold (pay-in), in a branch's queue (payout). */
+    private const PENDING = [
+        'payin' => ['payment_submitted', 'payment_detected', 'under_review'],
+        'payout' => ['assigned', 'processing'],
+    ];
 
     /**
      * @param  'payin'|'payout'  $direction
@@ -52,20 +68,22 @@ class DashboardOverview
     {
         $zone = (string) config('app.business_timezone');
         $unit = $period->bucket();
-        $base = fn (): Builder => $scope->apply(Transaction::query())
+        $all = fn (): Builder => $scope->apply(Transaction::query())
             ->where('direction', $direction)
-            ->where('created_at', '>=', $period->from)
-            ->where('created_at', '<', $period->to)
             ->when($partnerIds !== [], fn (Builder $query) => $query->whereIn('partner_id', $partnerIds))
             ->when($branchIds !== [], fn (Builder $query) => $query->whereIn('branch_id', $branchIds));
-
-        $rows = $base()->toBase()
+        $created = fn (): Builder => $all()->where(fn (Builder $query) => $period->apply($query, 'created_at'));
+        $decided = fn (): Builder => $all()->where(fn (Builder $query) => $period->apply($query, 'decided_at'));
+        $createdRows = $created()->toBase()
             ->selectRaw($unit === 'hour'
-                ? "to_char(date_trunc('hour', created_at AT TIME ZONE ?), 'YYYY-MM-DD\"T\"HH24:MI') AS slot, ".self::FIGURES
-                : "to_char(date_trunc('day', created_at AT TIME ZONE ?), 'YYYY-MM-DD\"T\"HH24:MI') AS slot, ".self::FIGURES, [$zone])
-            ->groupBy('slot')
-            ->get()
-            ->keyBy('slot');
+                ? "to_char(date_trunc('hour', created_at AT TIME ZONE ?), 'YYYY-MM-DD\"T\"HH24:MI') AS slot, ".self::CREATED
+                : "to_char(date_trunc('day', created_at AT TIME ZONE ?), 'YYYY-MM-DD\"T\"HH24:MI') AS slot, ".self::CREATED, [$zone])
+            ->groupBy('slot')->get()->keyBy('slot');
+        $decidedRows = $decided()->toBase()
+            ->selectRaw($unit === 'hour'
+                ? "to_char(date_trunc('hour', decided_at AT TIME ZONE ?), 'YYYY-MM-DD\"T\"HH24:MI') AS slot, ".self::DECIDED
+                : "to_char(date_trunc('day', decided_at AT TIME ZONE ?), 'YYYY-MM-DD\"T\"HH24:MI') AS slot, ".self::DECIDED, [$zone])
+            ->groupBy('slot')->get()->keyBy('slot');
 
         $points = [];
         $cursor = $period->from->setTimezone($zone);
@@ -73,12 +91,12 @@ class DashboardOverview
         $end = $period->to->setTimezone($zone);
 
         while ($cursor->lessThan($end) && count($points) < 400) {
-            $slot = $cursor->format('Y-m-d\TH:i');
-            $points[] = ['at' => $slot] + $this->figures($rows->get($slot));
+            $at = $cursor->format('Y-m-d\TH:i');
+            $points[] = ['at' => $at] + $this->figures($createdRows->get($at), $decidedRows->get($at));
             $cursor = $unit === 'hour' ? $cursor->addHour() : $cursor->addDay();
         }
 
-        $methods = $base()->where('status', 'success')->toBase()
+        $methods = $decided()->where('status', 'success')->toBase()
             ->selectRaw("COALESCE(method, 'other') AS method, COUNT(*) AS count, SUM(amount) AS amount")
             ->groupBy('method')
             ->orderByDesc('amount')
@@ -87,9 +105,17 @@ class DashboardOverview
             ->values()
             ->all();
 
+        $pending = $all()->whereIn('status', self::PENDING[$direction])->toBase()
+            ->selectRaw('COUNT(*) AS count, COALESCE(SUM(amount), 0) AS amount')
+            ->first();
+
         return [
             'direction' => $direction,
-            'summary' => $this->figures($base()->toBase()->selectRaw(self::FIGURES)->first()),
+            'summary' => $this->figures(
+                $created()->toBase()->selectRaw(self::CREATED)->first(),
+                $decided()->toBase()->selectRaw(self::DECIDED)->first(),
+            ),
+            'pending' => ['count' => (int) ($pending->count ?? 0), 'amount' => (int) ($pending->amount ?? 0)],
             'bucket' => $unit,
             'points' => $points,
             'methods' => $methods,
@@ -99,10 +125,17 @@ class DashboardOverview
     /**
      * @return array{total_count: int, total_amount: int, success_count: int, success_amount: int, failed_count: int, failed_amount: int}
      */
-    private function figures(?object $row): array
+    private function figures(?object $created, ?object $decided): array
     {
-        $keys = ['total_count', 'total_amount', 'success_count', 'success_amount', 'failed_count', 'failed_amount'];
+        $value = fn (?object $row, string $key): int => (int) ($row->{$key} ?? 0);
 
-        return array_combine($keys, array_map(fn (string $key) => (int) ($row->{$key} ?? 0), $keys));
+        return [
+            'total_count' => $value($created, 'total_count'),
+            'total_amount' => $value($created, 'total_amount'),
+            'success_count' => $value($decided, 'success_count'),
+            'success_amount' => $value($decided, 'success_amount'),
+            'failed_count' => $value($decided, 'failed_count'),
+            'failed_amount' => $value($decided, 'failed_amount'),
+        ];
     }
 }

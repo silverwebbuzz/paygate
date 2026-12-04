@@ -126,6 +126,41 @@ class ReportingTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('overview.summary.total_count', 4)->where('filters.branches', [])->where('options', null));
     }
 
+    /**
+     * Client decision 2026-12-04: Successful / Failed count on the day the
+     * money moved (as the Withdrawal page and settlement), Total by created
+     * time, Pending is what waits now from any day; the Pay-ins report
+     * follows the same rule unless "Date by: Created" is picked.
+     */
+    public function test_success_counts_on_the_day_the_money_moved_and_pending_is_live()
+    {
+        // Created yesterday at 23:39, approved today.
+        $late = $this->submittedPayin(['amount' => 500000], '626812820495');
+        $late->forceFill(['created_at' => Period::resolve('yesterday')->to->subMinutes(21)])->save();
+        $this->actingAs($this->operator)->post(route('branch.deposits.approve', $late), ['bank_utr' => '626812820495'])->assertSessionHasNoErrors();
+        Cache::flush();
+
+        $this->actingAs($this->admin)->get(route('admin.dashboard', ['range' => 'today']))
+            ->assertInertia(fn ($page) => $page
+                ->where('overview.summary.total_count', 4) // created today
+                ->where('overview.summary.success_count', 3) // approved today
+                ->where('overview.summary.success_amount', 1750000)
+                ->where('overview.pending', ['count' => 1, 'amount' => 120000])
+                ->where('metrics.outcome.success', 3)
+                ->where('metrics.outcome.pending', 1));
+        $this->actingAs($this->admin)->get(route('admin.dashboard', ['range' => 'yesterday']))
+            ->assertInertia(fn ($page) => $page
+                ->where('overview.summary.total_count', 1)
+                ->where('overview.summary.success_count', 0)
+                ->where('overview.pending.count', 1)); // pending is live, any day
+
+        // Report: by default the 3 approved + 1 declined today (not the pending one).
+        $this->actingAs($this->admin)->get(route('admin.reports.show', ['report' => 'payins', 'range' => 'today']))
+            ->assertInertia(fn ($page) => $page->where('totals._count', 4)->where('totals.amount', 2050000));
+        $this->actingAs($this->admin)->get(route('admin.reports.show', ['report' => 'payins', 'range' => 'today', 'date_by' => 'created']))
+            ->assertInertia(fn ($page) => $page->where('totals._count', 4)->where('totals.amount', 1670000));
+    }
+
     public function test_partners_and_branches_see_their_own_side_only()
     {
         $partnerUser = User::factory()->partner(SystemRoles::PARTNER_OWNER, $this->partner)->withTwoFactor()->create();
@@ -236,7 +271,7 @@ class ReportingTest extends TestCase
                 ->assertInertia(fn ($page) => $page->component('reports/index')->where('report.key', $key));
         }
 
-        $this->actingAs($this->admin)->get(route('admin.reports.show', ['report' => 'payins', 'range' => 'today']))
+        $this->actingAs($this->admin)->get(route('admin.reports.show', ['report' => 'payins', 'range' => 'today', 'date_by' => 'created']))
             ->assertInertia(fn ($page) => $page->has('rows', 4)
                 ->where('totals._count', 4)
                 ->where('totals.amount', 1670000)

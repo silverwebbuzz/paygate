@@ -1,22 +1,22 @@
-import { Head, router } from '@inertiajs/react';
-import { Download, FileSpreadsheet } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { PgButton } from '@/components/pg/button';
-import { DataTable, Panel } from '@/components/pg/data-table';
-import type { Column } from '@/components/pg/data-table';
-import { EmptyState } from '@/components/pg/empty-state';
-import { SelectInput } from '@/components/pg/field';
-import { PageHeader } from '@/components/pg/page-header';
-import { PeriodFilter, periodQuery } from '@/components/pg/period-filter';
-import { SimpleTable } from '@/components/pg/simple-table';
-import { StatusBadge } from '@/components/pg/status-badge';
-import { formatDateTime } from '@/lib/dates';
-import { plainRupees } from '@/lib/money';
-import admin from '@/routes/admin';
-import branch from '@/routes/branch';
-import { show as fileUrl } from '@/routes/files';
-import partner from '@/routes/partner';
-import type { UserType } from '@/types';
+import { Head, router } from "@inertiajs/react";
+import { Download, FileSpreadsheet } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PgButton } from "@/components/pg/button";
+import { DataTable, Panel } from "@/components/pg/data-table";
+import type { Column } from "@/components/pg/data-table";
+import { EmptyState } from "@/components/pg/empty-state";
+import { SelectInput } from "@/components/pg/field";
+import { PageHeader } from "@/components/pg/page-header";
+import { PeriodFilter, periodQuery } from "@/components/pg/period-filter";
+import { SimpleTable } from "@/components/pg/simple-table";
+import { StatusBadge } from "@/components/pg/status-badge";
+import { formatDateTime } from "@/lib/dates";
+import { plainRupees } from "@/lib/money";
+import admin from "@/routes/admin";
+import branch from "@/routes/branch";
+import { show as fileUrl } from "@/routes/files";
+import partner from "@/routes/partner";
+import type { UserType } from "@/types";
 
 type ColumnDef = { key: string; label: string; type: string };
 type Option = { id: string; code: string; name: string };
@@ -41,7 +41,7 @@ type Props = {
     exports: {
         id: string;
         report: string;
-        format: 'csv' | 'xlsx';
+        format: "csv" | "xlsx";
         status: string;
         rows: number | null;
         file_id: string | null;
@@ -55,59 +55,59 @@ type Props = {
 /** Status filter choices of the Pay-ins / Payouts reports. */
 const STATUSES: Record<string, [string, string][]> = {
     payins: [
-        ['success', 'Success'],
-        ['payment_submitted', 'Pending'],
-        ['under_review', 'Payment hold'],
-        ['awaiting_payment', 'Awaiting payment'],
-        ['rejected', 'Declined'],
-        ['expired', 'Expired'],
+        ["success", "Success"],
+        ["payment_submitted", "Pending"],
+        ["under_review", "Payment hold"],
+        ["awaiting_payment", "Awaiting payment"],
+        ["rejected", "Declined"],
+        ["expired", "Expired"],
     ],
     payouts: [
-        ['success', 'Paid'],
-        ['assigned', 'Assigned'],
-        ['processing', 'Processing'],
-        ['failed', 'Failed'],
+        ["success", "Paid"],
+        ["assigned", "Assigned"],
+        ["processing", "Processing"],
+        ["failed", "Failed"],
     ],
 };
 
 const EXPORT_LABELS: Record<string, string> = {
-    queued: 'Waiting',
-    running: 'Preparing',
-    ready: 'Ready',
-    failed: 'Failed',
-    expired: 'Deleted after 7 days',
+    queued: "Waiting",
+    running: "Preparing",
+    ready: "Ready",
+    failed: "Failed",
+    expired: "Deleted after 7 days",
 };
 
 function cell(type: string, value: Row[string]) {
-    if (value === null || value === undefined || value === '') return '—';
+    if (value === null || value === undefined || value === "") return "—";
 
     switch (type) {
-        case 'money':
+        case "money":
             return plainRupees(Number(value));
-        case 'signed': {
+        case "signed": {
             const number = Number(value);
 
             return (
                 <span
                     className={
-                        number < 0 ? 'text-er' : number > 0 ? 'text-ok' : ''
+                        number < 0 ? "text-er" : number > 0 ? "text-ok" : ""
                     }
                 >
                     {plainRupees(number)}
                 </span>
             );
         }
-        case 'count':
+        case "count":
             return String(Number(value));
-        case 'percent':
+        case "percent":
             return `${Number(Number(value).toFixed(2))}%`;
-        case 'date':
+        case "date":
             return (
                 <span className="whitespace-nowrap">
                     {formatDateTime(String(value))}
                 </span>
             );
-        case 'status':
+        case "status":
             return <StatusBadge status={String(value)} />;
         default:
             return <span className="whitespace-nowrap">{String(value)}</span>;
@@ -122,15 +122,15 @@ function cell(type: string, value: Row[string]) {
 export default function Reports(props: Props) {
     const { portal, report, period, filters, rows, totals, options } = props;
     const routes = { admin, branch, partner }[portal].reports;
-    const [search, setSearch] = useState(filters.search ?? '');
+    const [search, setSearch] = useState(filters.search ?? "");
     const pending = props.exports.some((item) =>
-        ['queued', 'running'].includes(item.status),
+        ["queued", "running"].includes(item.status),
     );
 
     const query = (next: Record<string, string | null | undefined> = {}) =>
         Object.fromEntries(
             Object.entries({
-                ...('range' in next ? {} : periodQuery(period)),
+                ...("range" in next ? {} : periodQuery(period)),
                 ...filters,
                 ...next,
             }).filter(([, value]) => value),
@@ -147,14 +147,14 @@ export default function Reports(props: Props) {
     useEffect(() => {
         if (!pending) return;
         const timer = setInterval(
-            () => router.reload({ only: ['exports'] }),
+            () => router.reload({ only: ["exports"] }),
             5000,
         );
 
         return () => clearInterval(timer);
     }, [pending]);
 
-    const exportAs = (format: 'csv' | 'xlsx') =>
+    const exportAs = (format: "csv" | "xlsx") =>
         router.post(
             routes.export().url,
             { ...query(), report: report.key, format },
@@ -164,15 +164,15 @@ export default function Reports(props: Props) {
     const columns: Column<Row>[] = report.columns.map((column) => ({
         key: column.key,
         header: column.label,
-        align: ['money', 'signed', 'count'].includes(column.type)
-            ? 'right'
-            : 'left',
+        align: ["money", "signed", "count"].includes(column.type)
+            ? "right"
+            : "left",
         cell: (row: Row) => cell(column.type, row[column.key]),
     }));
 
     const summed = report.columns.filter(
         (column) =>
-            ['money', 'signed'].includes(column.type) &&
+            ["money", "signed"].includes(column.type) &&
             totals[column.key] !== undefined,
     );
 
@@ -185,10 +185,10 @@ export default function Reports(props: Props) {
                 actions={
                     props.can.export && (
                         <>
-                            <PgButton onClick={() => exportAs('csv')}>
+                            <PgButton onClick={() => exportAs("csv")}>
                                 <Download className="size-3.5" /> CSV
                             </PgButton>
-                            <PgButton onClick={() => exportAs('xlsx')}>
+                            <PgButton onClick={() => exportAs("xlsx")}>
                                 <FileSpreadsheet className="size-3.5" /> Excel
                             </PgButton>
                         </>
@@ -209,7 +209,7 @@ export default function Reports(props: Props) {
                             <span className="text-xs text-tx3">As of now</span>
                         )}
                         {Object.entries(report.filters).map(([key, label]) =>
-                            key === 'search' ? (
+                            key === "search" ? (
                                 <form
                                     key={key}
                                     onSubmit={(event) => {
@@ -225,7 +225,7 @@ export default function Reports(props: Props) {
                                             setSearch(event.target.value)
                                         }
                                         onBlur={() =>
-                                            search !== (filters.search ?? '') &&
+                                            search !== (filters.search ?? "") &&
                                             visit({
                                                 search: search || null,
                                             })
@@ -238,15 +238,26 @@ export default function Reports(props: Props) {
                                 <SelectInput
                                     key={key}
                                     className="h-[30px] w-[180px] text-[12.5px]"
-                                    value={filters[key] ?? ''}
+                                    value={filters[key] ?? ""}
                                     onChange={(event) =>
                                         visit({
                                             [key]: event.target.value || null,
                                         })
                                     }
                                 >
-                                    <option value="">{`${label}: all`}</option>
-                                    {key === 'status' &&
+                                    {key === "date_by" ? (
+                                        <>
+                                            <option value="">
+                                                Date by: Paid / failed
+                                            </option>
+                                            <option value="created">
+                                                Date by: Created
+                                            </option>
+                                        </>
+                                    ) : (
+                                        <option value="">{`${label}: all`}</option>
+                                    )}
+                                    {key === "status" &&
                                         (STATUSES[report.key] ?? []).map(
                                             ([value, text]) => (
                                                 <option
@@ -257,7 +268,7 @@ export default function Reports(props: Props) {
                                                 </option>
                                             ),
                                         )}
-                                    {key === 'party_type' && (
+                                    {key === "party_type" && (
                                         <>
                                             <option value="partner">
                                                 Partners
@@ -267,7 +278,7 @@ export default function Reports(props: Props) {
                                             </option>
                                         </>
                                     )}
-                                    {(key === 'partner' || key === 'branch') &&
+                                    {(key === "partner" || key === "branch") &&
                                         options[key].map((option) => (
                                             <option
                                                 key={option.id}
@@ -305,7 +316,7 @@ export default function Reports(props: Props) {
                                     row.reference ??
                                         row.day ??
                                         row.sr ??
-                                        `${row.partner ?? ''}-${row.branch ?? ''}-${rows.indexOf(row)}`,
+                                        `${row.partner ?? ""}-${row.branch ?? ""}-${rows.indexOf(row)}`,
                                 )
                             }
                             empty={
@@ -318,7 +329,7 @@ export default function Reports(props: Props) {
                     </div>
                     {(totals._count ?? 0) > rows.length && (
                         <div className="border-t border-ln2 px-3 py-2.5 text-xs text-tx3">
-                            Showing the first {rows.length} of {totals._count}{' '}
+                            Showing the first {rows.length} of {totals._count}{" "}
                             rows. Export the report for all of them.
                         </div>
                     )}
@@ -334,21 +345,21 @@ export default function Reports(props: Props) {
                             7 days; export again if you need it later.
                         </p>
                         <SimpleTable
-                            headers={['Report', 'Asked', 'Rows', 'Status', '']}
+                            headers={["Report", "Asked", "Rows", "Status", ""]}
                             rows={props.exports.map((item) => [
-                                `${item.report} · ${item.format === 'csv' ? 'CSV' : 'Excel'}`,
+                                `${item.report} · ${item.format === "csv" ? "CSV" : "Excel"}`,
                                 formatDateTime(item.created_at),
-                                item.rows === null ? '—' : item.rows,
+                                item.rows === null ? "—" : item.rows,
                                 <span key="s" title={item.error ?? undefined}>
                                     <StatusBadge
                                         status={
-                                            item.status === 'ready'
-                                                ? 'success'
-                                                : item.status === 'failed'
-                                                  ? 'failed'
-                                                  : item.status === 'expired'
-                                                    ? 'expired'
-                                                    : 'processing'
+                                            item.status === "ready"
+                                                ? "success"
+                                                : item.status === "failed"
+                                                  ? "failed"
+                                                  : item.status === "expired"
+                                                    ? "expired"
+                                                    : "processing"
                                         }
                                         label={EXPORT_LABELS[item.status]}
                                     />
@@ -362,7 +373,7 @@ export default function Reports(props: Props) {
                                         Download
                                     </a>
                                 ) : (
-                                    ''
+                                    ""
                                 ),
                             ])}
                         />

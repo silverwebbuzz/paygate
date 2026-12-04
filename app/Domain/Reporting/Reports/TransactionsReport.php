@@ -9,8 +9,11 @@ use App\Domain\Transaction\Models\Transaction;
 use Illuminate\Database\Query\Builder;
 
 /**
- * Pay-in or payout report: every transaction created in the period, with
- * its status, UTRs, dates and the commissions the viewer may see.
+ * Pay-in or payout report: transactions with their status, UTRs, dates and
+ * the commissions the viewer may see. By default the period picks rows by
+ * the time they were decided (approved / paid / failed), the day the money
+ * moved, as the dashboard and settlement (client decision 2026-12-04);
+ * "Date by: Created" picks them by the time they were created instead.
  */
 class TransactionsReport extends Report
 {
@@ -36,13 +39,14 @@ class TransactionsReport extends Report
     public function description(): string
     {
         return $this->direction === 'payin'
-            ? 'Every deposit created in the period: customer, amount, method, UTRs, status, dates and commission.'
-            : 'Every withdrawal created in the period: beneficiary, amount, UTR, status, dates and fee.';
+            ? 'Deposits approved or declined in the period (or created, with Date by): customer, amount, method, UTRs, status, dates and commission.'
+            : 'Withdrawals paid or failed in the period (or created, with Date by): beneficiary, amount, UTR, status, dates and fee.';
     }
 
     public function filters(Scope $scope): array
     {
         return array_filter([
+            'date_by' => 'Date by',
             'status' => 'Status',
             'partner' => $scope->partnerId === null ? 'Partner' : null,
             'branch' => $scope->isAdmin() ? 'Branch' : null,
@@ -77,7 +81,7 @@ class TransactionsReport extends Report
             't.reference', 't.partner_transaction_id', 't.created_at', 't.method', 't.amount', 't.order_amount', 't.customer_utr_normalized',
             't.bank_utr_normalized', 't.status', 't.decided_at', 't.partner_commission', 't.branch_commission', 't.platform_margin',
             'p.name as partner_name', 'b.name as branch_name', 'c.external_id as customer_id', 'pb.account_holder_name as beneficiary',
-        ])->orderBy('t.created_at')->orderBy('t.id')->lazy(1000) as $row) {
+        ])->orderBy($this->dateColumn($filters))->orderBy('t.id')->lazy(1000) as $row) {
             yield [
                 'reference' => $row->reference,
                 'order_id' => $row->partner_transaction_id,
@@ -133,12 +137,21 @@ class TransactionsReport extends Report
             ->leftJoin('partner_customers as c', 'c.id', '=', 't.partner_customer_id')
             ->leftJoin('payout_beneficiaries as pb', 'pb.transaction_id', '=', 't.id')
             ->where('t.direction', $this->direction)
-            ->where('t.created_at', '>=', $period->from)
-            ->where('t.created_at', '<', $period->to)
+            ->where(fn (Builder $query) => $period->apply($query, $this->dateColumn($filters)))
             ->when(($filters['status'] ?? null) !== null, fn (Builder $query) => $query->where('t.status', $filters['status']))
             ->when(($filters['partner'] ?? null) !== null && $scope->partnerId === null, fn (Builder $query) => $query->where('t.partner_id', $filters['partner']))
             ->when(($filters['branch'] ?? null) !== null && $scope->isAdmin(), fn (Builder $query) => $query->where('t.branch_id', $filters['branch']));
 
         return $query;
+    }
+
+    /**
+     * The time the period applies to: decided (default) or created.
+     *
+     * @param  array<string, string|null>  $filters
+     */
+    private function dateColumn(array $filters): string
+    {
+        return ($filters['date_by'] ?? null) === 'created' ? 't.created_at' : 't.decided_at';
     }
 }

@@ -1,14 +1,14 @@
-import { router, usePage } from '@inertiajs/react';
-import { Banknote, ListOrdered } from 'lucide-react';
-import { Component, Suspense, lazy, useState } from 'react';
-import type { ReactNode } from 'react';
-import { formatPaise } from '@/lib/money';
-import { cn } from '@/lib/utils';
-import type { UserType } from '@/types';
-import { Panel } from './data-table';
-import { MultiSelect } from './multi-select';
+import { router, usePage } from "@inertiajs/react";
+import { Banknote, ListOrdered } from "lucide-react";
+import { Component, Suspense, lazy, useState } from "react";
+import type { ReactNode } from "react";
+import { formatPaise } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import type { UserType } from "@/types";
+import { Panel } from "./data-table";
+import { MultiSelect } from "./multi-select";
 
-const ApexChart = lazy(() => import('./apex-chart'));
+const ApexChart = lazy(() => import("./apex-chart"));
 
 /** Shapes from App\Domain\Reporting\DashboardOverview. */
 type Figures = {
@@ -21,9 +21,11 @@ type Figures = {
 };
 
 export type Overview = {
-    direction: 'payin' | 'payout';
+    direction: "payin" | "payout";
     summary: Figures;
-    bucket: 'hour' | 'day';
+    /** Waiting for a branch right now, from any day. */
+    pending: { count: number; amount: number };
+    bucket: "hour" | "day";
     points: (Figures & { at: string })[];
     methods: { method: string; count: number; amount: number }[];
 };
@@ -31,7 +33,7 @@ export type Overview = {
 type Org = { id: string; code: string; name: string };
 
 export type OverviewFilters = {
-    direction: 'payin' | 'payout';
+    direction: "payin" | "payout";
     partners: string[];
     branches: string[];
 };
@@ -41,28 +43,29 @@ export type OverviewOptions = { partners: Org[]; branches: Org[] } | null;
 type Period = { range: string; from: string; to: string; label: string };
 
 const RANGES: [string, string][] = [
-    ['1h', '1h'],
-    ['24h', '24h'],
-    ['7d', '7 Days'],
-    ['30d', '30 Days'],
-    ['today', 'Today'],
-    ['yesterday', 'Yesterday'],
-    ['this_month', 'This Month'],
-    ['prev_month', 'Previous Month'],
+    ["1h", "1h"],
+    ["24h", "24h"],
+    ["7d", "7 Days"],
+    ["30d", "30 Days"],
+    ["today", "Today"],
+    ["yesterday", "Yesterday"],
+    ["this_month", "This Month"],
+    ["prev_month", "Previous Month"],
 ];
 
 const METHODS: Record<string, string> = {
-    upi: 'UPI',
-    qr: 'QR',
-    upi_intent: 'UPI Intent',
-    bank_transfer: 'Bank transfer',
-    other: 'Other',
+    upi: "UPI",
+    qr: "QR",
+    upi_intent: "UPI Intent",
+    bank_transfer: "Bank transfer",
+    other: "Other",
 };
 
 const COLORS = {
-    total: '#2563eb',
-    success: '#16a34a',
-    failed: '#dc2626',
+    total: "#2563eb",
+    success: "#16a34a",
+    failed: "#dc2626",
+    pending: "#d97706",
 };
 
 /** "2026-09-25T14:30" in business time, for the date-time pickers. */
@@ -71,8 +74,11 @@ const local = (iso: string) => iso.slice(0, 16);
 /**
  * The top of the dashboard, laid out like the client's existing system:
  * range buttons, filters (admin: partners and branches) with a date-time
- * range, an Amount / Count switch, total / successful / failed cards and
- * four charts. Only super admins see the charts and the Amount / Count
+ * range, an Amount / Count switch, total / successful / failed / pending
+ * cards and four charts. Total counts by created time, Successful and
+ * Failed by the time money moved (paid / approved / failed), Pending is
+ * live (client decision 2026-12-04: matches the Withdrawal page and
+ * settlement). Only super admins see the charts and the Amount / Count
  * switch (it only changes the charts); other admin roles, branches and
  * partners see the cards only (client requests 2026-11-24).
  */
@@ -91,11 +97,11 @@ export function DashboardOverview({
     options: OverviewOptions;
     overview: Overview;
 }) {
-    const [measure, setMeasure] = useState<'amount' | 'count'>('amount');
+    const [measure, setMeasure] = useState<"amount" | "count">("amount");
     // Super admins only; other admins, branches and partners see the cards
     // only (client requests 2026-11-24).
     const { superAdmin } = usePage().props;
-    const showCharts = portal === 'admin' && superAdmin;
+    const showCharts = portal === "admin" && superAdmin;
     const [draft, setDraft] = useState({
         partners: filters.partners,
         branches: filters.branches,
@@ -115,18 +121,19 @@ export function DashboardOverview({
             { preserveState: true, preserveScroll: true },
         );
 
-    const isAmount = measure === 'amount';
+    const isAmount = measure === "amount";
     const format = (value: number) =>
         isAmount
             ? compactRupees(value)
-            : Math.round(value).toLocaleString('en-IN');
-    const pick = (figures: Figures, key: 'total' | 'success' | 'failed') =>
+            : Math.round(value).toLocaleString("en-IN");
+    const pick = (figures: Figures, key: "total" | "success" | "failed") =>
         figures[`${key}_${measure}`];
     const slot = (at: string) =>
-        overview.bucket === 'hour'
+        overview.bucket === "hour"
             ? `${at.slice(8, 10)}-${monthName(at)} ${at.slice(11, 16)}`
             : `${at.slice(8, 10)}-${monthName(at)}`;
-    const noun = filters.direction === 'payin' ? 'Pay-in' : 'Pay-out';
+    const noun = filters.direction === "payin" ? "Pay-in" : "Pay-out";
+    const isPayin = filters.direction === "payin";
 
     return (
         <div className="flex flex-col gap-3">
@@ -138,10 +145,10 @@ export function DashboardOverview({
                         type="button"
                         onClick={() => visit({ range: key })}
                         className={cn(
-                            'h-9 rounded-lg border px-4 text-[13px] font-medium transition-colors',
+                            "h-9 rounded-lg border px-4 text-[13px] font-medium transition-colors",
                             period.range === key
-                                ? 'border-transparent bg-brand text-white'
-                                : 'border-ln bg-sf text-tx2 hover:border-ac/40 hover:text-tx',
+                                ? "border-transparent bg-brand text-white"
+                                : "border-ln bg-sf text-tx2 hover:border-ac/40 hover:text-tx",
                         )}
                     >
                         {label}
@@ -155,7 +162,7 @@ export function DashboardOverview({
                 onSubmit={(event) => {
                     event.preventDefault();
                     visit({
-                        range: 'custom',
+                        range: "custom",
                         from: draft.from,
                         to: draft.to,
                         partners: draft.partners,
@@ -214,14 +221,14 @@ export function DashboardOverview({
                 <Toggle
                     value={filters.direction}
                     options={[
-                        ['payin', 'Pay-in'],
-                        ['payout', 'Pay-out'],
+                        ["payin", "Pay-in"],
+                        ["payout", "Pay-out"],
                     ]}
                     onChange={(direction) =>
                         visit({
                             direction,
                             range: period.range,
-                            ...(period.range === 'custom'
+                            ...(period.range === "custom"
                                 ? {
                                       from: local(period.from),
                                       to: local(period.to),
@@ -234,8 +241,8 @@ export function DashboardOverview({
                     <Toggle
                         value={measure}
                         options={[
-                            ['amount', 'Amount'],
-                            ['count', 'Count'],
+                            ["amount", "Amount"],
+                            ["count", "Count"],
                         ]}
                         onChange={setMeasure}
                     />
@@ -243,25 +250,47 @@ export function DashboardOverview({
                 <span className="text-xs text-tx3">{period.label}</span>
             </div>
 
-            {/* Total / successful / failed */}
-            <div className="grid gap-3 lg:grid-cols-3">
+            {/* Total / successful / failed / pending */}
+            <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-4">
                 <SummaryCard
-                    title={`Total ${noun} Transactions`}
+                    title={`Total ${noun} Requests`}
+                    hint="Created in this period"
                     color={COLORS.total}
                     count={overview.summary.total_count}
                     amount={overview.summary.total_amount}
                 />
                 <SummaryCard
                     title="Successful Transactions"
+                    hint={
+                        isPayin
+                            ? "By approved time · counts in settlement"
+                            : "By paid time · counts in settlement"
+                    }
                     color={COLORS.success}
                     count={overview.summary.success_count}
                     amount={overview.summary.success_amount}
                 />
                 <SummaryCard
                     title="Failed Transactions"
+                    hint={
+                        isPayin
+                            ? "By declined / expired time"
+                            : "By failed time"
+                    }
                     color={COLORS.failed}
                     count={overview.summary.failed_count}
                     amount={overview.summary.failed_amount}
+                />
+                <SummaryCard
+                    title="Pending Now"
+                    hint={
+                        isPayin
+                            ? "Waiting for branch approval · any date"
+                            : "Waiting to be paid · any date"
+                    }
+                    color={COLORS.pending}
+                    count={overview.pending.count}
+                    amount={overview.pending.amount}
                 />
             </div>
 
@@ -275,10 +304,10 @@ export function DashboardOverview({
                             color={COLORS.success}
                             categories={overview.points.map((p) => slot(p.at))}
                             values={overview.points.map((p) =>
-                                pick(p, 'success'),
+                                pick(p, "success"),
                             )}
                             xTitle="Time"
-                            yTitle={isAmount ? 'Amount' : 'Count'}
+                            yTitle={isAmount ? "Amount" : "Count"}
                             format={format}
                         />
                     </ChartPanel>
@@ -289,24 +318,24 @@ export function DashboardOverview({
                             color={COLORS.failed}
                             categories={overview.points.map((p) => slot(p.at))}
                             values={overview.points.map((p) =>
-                                pick(p, 'failed'),
+                                pick(p, "failed"),
                             )}
                             xTitle="Time"
-                            yTitle={isAmount ? 'Amount' : 'Count'}
+                            yTitle={isAmount ? "Amount" : "Count"}
                             format={format}
                         />
                     </ChartPanel>
-                    <ChartPanel title={`Total ${noun} Transactions`}>
+                    <ChartPanel title={`Total ${noun} Requests`}>
                         <ApexChart
                             type="area"
                             name={`Total (${measure})`}
                             color={COLORS.total}
                             categories={overview.points.map((p) => slot(p.at))}
                             values={overview.points.map((p) =>
-                                pick(p, 'total'),
+                                pick(p, "total"),
                             )}
                             xTitle="Time"
-                            yTitle={isAmount ? 'Amount' : 'Count'}
+                            yTitle={isAmount ? "Amount" : "Count"}
                             format={format}
                         />
                     </ChartPanel>
@@ -315,9 +344,9 @@ export function DashboardOverview({
                             <div className="grid h-[300px] place-items-center text-[13px] text-tx3">
                                 No successful {noun.toLowerCase()}s in this
                                 period
-                                {portal === 'admin'
-                                    ? ' for this selection'
-                                    : ''}
+                                {portal === "admin"
+                                    ? " for this selection"
+                                    : ""}
                                 .
                             </div>
                         ) : (
@@ -329,7 +358,7 @@ export function DashboardOverview({
                                     (m) => METHODS[m.method] ?? m.method,
                                 )}
                                 values={overview.methods.map((m) => m[measure])}
-                                yTitle={isAmount ? 'Amount' : 'Count'}
+                                yTitle={isAmount ? "Amount" : "Count"}
                                 format={format}
                             />
                         )}
@@ -353,18 +382,18 @@ function compactRupees(paise: number): string {
 
 function monthName(at: string): string {
     return [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
     ][Number(at.slice(5, 7)) - 1];
 }
 
@@ -385,10 +414,10 @@ function Toggle<T extends string>({
                     type="button"
                     onClick={() => onChange(key)}
                     className={cn(
-                        'h-7 rounded-md px-3 text-xs font-semibold',
+                        "h-7 rounded-md px-3 text-xs font-semibold",
                         value === key
-                            ? 'bg-[#1c0b36] text-white dark:bg-white dark:text-[#1c0b36]'
-                            : 'text-tx2 hover:text-tx',
+                            ? "bg-[#1c0b36] text-white dark:bg-white dark:text-[#1c0b36]"
+                            : "text-tx2 hover:text-tx",
                     )}
                 >
                     {label}
@@ -401,11 +430,13 @@ function Toggle<T extends string>({
 /** A card with a coloured top edge: count and amount tiles. */
 function SummaryCard({
     title,
+    hint,
     color,
     count,
     amount,
 }: {
     title: string;
+    hint: string;
     color: string;
     count: number;
     amount: number;
@@ -421,6 +452,12 @@ function SummaryCard({
                     />
                     {title}
                 </div>
+                <div
+                    className="-mt-1.5 truncate pl-4 text-[11px] text-tx3"
+                    title={hint}
+                >
+                    {hint}
+                </div>
                 {/* Side by side when the card is wide enough, else stacked,
                     so exact amounts are never cut off. */}
                 <div className="grid gap-2.5 @[460px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -428,7 +465,7 @@ function SummaryCard({
                         color={color}
                         icon={<ListOrdered className="size-5" />}
                         label="Count"
-                        value={count.toLocaleString('en-IN')}
+                        value={count.toLocaleString("en-IN")}
                     />
                     <Tile
                         color={color}

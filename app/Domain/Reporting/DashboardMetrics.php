@@ -29,8 +29,10 @@ use Illuminate\Support\Facades\Cache;
  *
  * Definitions (decided 2026-09-28, G-49):
  * - volume / commission: transactions that succeeded in the period;
- * - outcome: transactions created in the period — success, failed
- *   (declined, expired, cancelled, failed) or still pending;
+ * - outcome: success and failed (declined, expired, cancelled, failed)
+ *   count when they were decided, the day the money moved (2026-12-04, as
+ *   the overview cards and settlement); pending is what waits right now;
+ *   total is what was created in the period;
  * - unsettled: what parties and PayGate owe each other now (the ledger
  *   positions), not the reconciliation state.
  *
@@ -107,15 +109,14 @@ class DashboardMetrics
     private function outcome(Scope $scope, Period $period): array
     {
         $counts = $this->transactions($scope)
-            ->where('created_at', '>=', $period->from)
-            ->where('created_at', '<', $period->to)
+            ->where(fn (Builder $query) => $period->apply($query, 'decided_at'))
             ->toBase()
-            ->selectRaw("COUNT(*) FILTER (WHERE status = 'success') AS success, COUNT(*) FILTER (WHERE status IN ('rejected', 'expired', 'cancelled', 'failed')) AS failed, COUNT(*) AS total")
+            ->selectRaw("COUNT(*) FILTER (WHERE status = 'success') AS success, COUNT(*) FILTER (WHERE status IN ('rejected', 'expired', 'cancelled', 'failed')) AS failed")
             ->first();
+        $total = $this->transactions($scope)->where(fn (Builder $query) => $period->apply($query, 'created_at'))->count();
 
         $success = (int) ($counts->success ?? 0);
         $failed = (int) ($counts->failed ?? 0);
-        $total = (int) ($counts->total ?? 0);
 
         $timing = $this->succeeded($scope, $period)
             ->toBase()
@@ -124,7 +125,7 @@ class DashboardMetrics
 
         return [
             'success' => $success,
-            'pending' => $total - $success - $failed,
+            'pending' => $this->waiting($scope)['count'],
             'failed' => $failed,
             'total' => $total,
             'rate' => $success + $failed === 0 ? null : round($success / ($success + $failed) * 100, 1),
@@ -149,7 +150,7 @@ class DashboardMetrics
 
         return [
             $this->kpi('volume', 'Total volume', $volume, 'money', $this->delta($volume, $previous)),
-            $this->kpi('transactions', 'Transactions', $count, 'count', $this->delta($count, $previousCount)),
+            $this->kpi('transactions', 'New requests', $count, 'count', $this->delta($count, $previousCount)),
             $this->kpi('successful', 'Successful', $outcome['success'], 'count', $outcome['rate'] === null ? null : ['text' => $outcome['rate'].'% success rate', 'tone' => 'up']),
             $this->kpi('pending', 'Pending now', $waiting['count'], 'count', ['text' => $waiting['stale'].' older than 30 min', 'tone' => $waiting['stale'] > 0 ? 'warn' : 'neutral']),
             $this->kpi('failed', 'Failed', $outcome['failed'], 'count', ['text' => 'Declined, expired or not paid', 'tone' => 'neutral']),
@@ -305,8 +306,7 @@ class DashboardMetrics
     {
         $rows = Transaction::query()
             ->whereNotNull('branch_id')
-            ->where('created_at', '>=', $period->from)
-            ->where('created_at', '<', $period->to)
+            ->where(fn (Builder $query) => $period->apply($query, 'decided_at'))
             ->groupBy('branch_id')
             ->toBase()
             ->selectRaw("branch_id, SUM(amount) FILTER (WHERE direction = 'payin' AND status = 'success') AS deposits, SUM(amount) FILTER (WHERE direction = 'payout' AND status = 'success') AS withdrawals, COUNT(*) FILTER (WHERE status = 'success') AS success, COUNT(*) FILTER (WHERE status IN ('rejected', 'expired', 'cancelled', 'failed')) AS failed")
