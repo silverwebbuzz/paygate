@@ -255,4 +255,37 @@ class AccountLogTest extends TestCase
         $this->assertStringNotContainsString('Other Holder', $csv);
         $this->assertStringContainsString('Checked by ops', $csv);
     }
+
+    public function test_the_log_is_grouped_by_account_most_recently_changed_first_twenty_a_page()
+    {
+        $first = $this->activeAccount('Account 00', '5010 0482 700000');
+        $this->travel(1)->minutes();
+
+        foreach (range(1, 20) as $n) {
+            $this->activeAccount(sprintf('Account %02d', $n), sprintf('5010 0482 7%05d', $n));
+            $this->travel(1)->minutes();
+        }
+
+        // The first account changes last: it comes first, with all its changes.
+        $this->actingAs($this->owner)->put(route('branch.accounts.status', $first), ['status' => 'inactive', 'reason' => 'Bank asked us to stop'])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->get(route('admin.accounts.logs.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('accounts.total', 21)
+                ->where('accounts.prev_page_url', null)
+                ->where('accounts.next_page_url', fn ($url) => is_string($url))
+                ->where('logs.total', 64)
+                // 20 accounts on the page (newest change first; the page groups
+                // them), with all 4 changes of the first account.
+                ->where('logs.data', fn ($rows) => collect($rows)->pluck('account_id')->unique()->count() === 20
+                    && $rows[0]['account_id'] === $first->id && $rows[0]['event'] === 'deactivated'
+                    && collect($rows)->where('account_id', $first->id)->count() === 4
+                    && collect($rows)->firstWhere('event', 'created')['changes'] !== []));
+
+        // Page 2: the account changed longest ago.
+        $this->actingAs($this->admin)->get(route('admin.accounts.logs.index', ['page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('accounts.next_page_url', null)
+                ->where('logs.data', fn ($rows) => collect($rows)->pluck('account.label')->unique()->values()->all() === ['Account 01']));
+    }
 }

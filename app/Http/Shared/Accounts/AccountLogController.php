@@ -57,6 +57,9 @@ class AccountLogController extends Controller
 
     private const NOT_ACTIVE = ['inactive', 'paused', 'disabled'];
 
+    /** Accounts per page of the log (each with all its changes). */
+    private const ACCOUNTS_PER_PAGE = 20;
+
     /** Matches no branch: a partner with no mapped branch sees nothing. */
     private const NONE = '00000000-0000-0000-0000-000000000000';
 
@@ -72,10 +75,26 @@ class AccountLogController extends Controller
         $filters = $this->filters($request);
 
         $partner = $actor->isType(UserType::Partner);
-        $logs = $this->query($filters, $partner)
-            ->paginate(50)
-            ->withQueryString()
-            ->through(fn (AuditLog $log) => $partner ? $this->partnerRow($log) : $this->row($log, $actor));
+        // Grouped by account (client request 2026-12-04): a page holds the
+        // accounts changed most recently, each with all its changes in the
+        // period, newest first.
+        $base = $this->query($filters, $partner);
+        $accounts = (clone $base)
+            ->setEagerLoads([])
+            ->reorder()
+            ->select('subject_id')
+            ->selectRaw('MAX(created_at) AS last_at, COUNT(*) AS changes')
+            ->groupBy('subject_id')
+            ->orderByDesc('last_at')
+            ->orderBy('subject_id')
+            ->paginate(self::ACCOUNTS_PER_PAGE)
+            ->withQueryString();
+        $rows = (clone $base)
+            ->whereIn('subject_id', collect($accounts->items())->pluck('subject_id')->all())
+            ->get()
+            ->map(fn (AuditLog $log) => $partner ? $this->partnerRow($log) : $this->row($log, $actor))
+            ->values()
+            ->all();
 
         $account = $filters['account'] === null ? null : PaymentAccount::query()
             ->when($filters['branches'] !== [], fn (Builder $query) => $query->whereIn('branch_id', $filters['branches']))
@@ -83,7 +102,12 @@ class AccountLogController extends Controller
 
         return Inertia::render('accounts/logs', [
             'portal' => $actor->type->value,
-            'logs' => $logs,
+            'logs' => ['data' => $rows, 'total' => (clone $base)->count()],
+            'accounts' => [
+                'total' => $accounts->total(),
+                'prev_page_url' => $accounts->previousPageUrl(),
+                'next_page_url' => $accounts->nextPageUrl(),
+            ],
             'period' => $filters['period']->toArray(),
             'filters' => [
                 'event' => $filters['event'],
@@ -297,7 +321,7 @@ class AccountLogController extends Controller
      * One line of a partner's log: Active / Inactive, or which bank / UPI
      * details changed (before and now). Nothing about who or why.
      *
-     * @return array{id: string, at: string, event: string, event_label: string, from: string|null, to: string|null, fields: list<string>, changes: list<array{field: string, before: string|null, now: string}>, reason: null, ip: null, account: array<string, string|null>|null, branch: null, who: null}
+     * @return array{id: string, account_id: string, at: string, event: string, event_label: string, from: string|null, to: string|null, fields: list<string>, changes: list<array{field: string, before: string|null, now: string}>, reason: null, ip: null, account: array<string, string|null>|null, branch: null, who: null}
      */
     private function partnerRow(AuditLog $log): array
     {
@@ -314,6 +338,7 @@ class AccountLogController extends Controller
 
         return [
             'id' => $log->id,
+            'account_id' => (string) $log->subject_id,
             'at' => $log->created_at->toIso8601String(),
             'event' => $event,
             'event_label' => self::PARTNER_EVENTS[$event],
@@ -338,7 +363,7 @@ class AccountLogController extends Controller
     }
 
     /**
-     * @return array{id: string, at: string, event: string, event_label: string, from: string|null, to: string|null, fields: list<string>, changes: list<array{field: string, before: string|null, now: string}>, reason: string|null, ip: string|null, account: array<string, string|null>|null, branch: array{code: string, name: string}|null, who: array{name: string, username: string|null, role: string|null, portal: string|null}}
+     * @return array{id: string, account_id: string, at: string, event: string, event_label: string, from: string|null, to: string|null, fields: list<string>, changes: list<array{field: string, before: string|null, now: string}>, reason: string|null, ip: string|null, account: array<string, string|null>|null, branch: array{code: string, name: string}|null, who: array{name: string, username: string|null, role: string|null, portal: string|null}}
      */
     private function row(AuditLog $log, User $viewer): array
     {
@@ -368,6 +393,7 @@ class AccountLogController extends Controller
 
         return [
             'id' => $log->id,
+            'account_id' => (string) $log->subject_id,
             'at' => $log->created_at->toIso8601String(),
             'event' => $event,
             'event_label' => self::EVENTS[$event] ?? ucfirst(str_replace('_', ' ', $event)),

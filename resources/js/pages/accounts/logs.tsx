@@ -1,8 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Download, Search, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { DataTable, Panel } from '@/components/pg/data-table';
-import type { Column } from '@/components/pg/data-table';
+import { Panel } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
 import { SelectInput } from '@/components/pg/field';
 import { MultiSelect } from '@/components/pg/multi-select';
@@ -11,6 +10,7 @@ import { PeriodFilter, periodQuery } from '@/components/pg/period-filter';
 import type { PeriodQuery, PeriodValue } from '@/components/pg/period-filter';
 import { StatusBadge } from '@/components/pg/status-badge';
 import { formatDateTime } from '@/lib/dates';
+import { cn } from '@/lib/utils';
 import adminAccounts from '@/routes/admin/accounts';
 import branchAccounts from '@/routes/branch/accounts';
 import partnerAccounts from '@/routes/partner/accounts';
@@ -18,6 +18,7 @@ import type { UserType } from '@/types';
 
 type Row = {
     id: string;
+    account_id: string;
     at: string;
     event: string;
     event_label: string;
@@ -54,8 +55,10 @@ type Filters = {
 
 type Props = {
     portal: UserType;
-    logs: {
-        data: Row[];
+    /** Every change of the accounts on this page, newest first. */
+    logs: { data: Row[]; total: number };
+    /** Accounts per page, most recently changed first. */
+    accounts: {
         total: number;
         prev_page_url: string | null;
         next_page_url: string | null;
@@ -80,48 +83,222 @@ const EVENT_STATUS: Record<string, string> = {
     revealed: 'pending_review',
 };
 
-const branchColumn: Column<Row> = {
-    key: 'branch',
-    header: 'Branch',
-    cell: (row) =>
-        row.branch ? (
-            <div className="whitespace-nowrap">
-                <div>{row.branch.name}</div>
-            </div>
-        ) : (
-            '—'
-        ),
-};
-
 const PORTAL_LABEL: Record<string, string> = {
     admin: 'PayGate',
     partner: 'Partner',
     branch: 'Branch',
 };
 
-function ChangeValues({
-    changes,
-    side,
-}: {
-    changes: { field: string; before: string | null; now: string }[];
-    side: 'before' | 'now';
-}) {
-    if (changes.length === 0) {
-        return <span className="text-tx3">—</span>;
+const STATUS_WORD: Record<string, string> = {
+    active: 'Active',
+    inactive: 'Inactive',
+    paused: 'Paused',
+    disabled: 'Disabled',
+    pending: 'Pending',
+    verified: 'Verified',
+    rejected: 'Rejected',
+};
+
+const word = (value: string) =>
+    STATUS_WORD[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
+
+/** One account's changes on this page, newest first. */
+type Group = {
+    id: string;
+    account: Row['account'];
+    branch: Row['branch'];
+    rows: Row[];
+};
+
+function groupByAccount(rows: Row[]): Group[] {
+    const groups = new Map<string, Group>();
+
+    for (const row of rows) {
+        const group = groups.get(row.account_id) ?? {
+            id: row.account_id,
+            account: row.account,
+            branch: row.branch,
+            rows: [],
+        };
+        group.rows.push(row);
+        groups.set(row.account_id, group);
     }
 
-    return (
-        <div className="max-w-[220px] space-y-2">
-            {changes.map((change, index) => (
-                <div key={`${change.field}-${index}`}>
-                    <div className="text-[11px] text-tx3">{change.field}</div>
-                    <div className="text-xs font-medium break-all">
-                        {side === 'before'
-                            ? (change.before ?? '—')
-                            : change.now}
+    return [...groups.values()];
+}
+
+/** "Old" and "New" details of an Added or Edited entry, side by side. */
+function OldNew({ changes }: { changes: Row['changes'] }) {
+    const card = (title: string, side: 'before' | 'now') => (
+        <div className="flex-1 overflow-hidden rounded-lg border border-ln">
+            <div className="border-b border-ln2 bg-sf2 px-3 py-1.5 text-center text-[12.5px] font-semibold">
+                {title}
+            </div>
+            <dl className="divide-y divide-ln2 px-3 text-xs">
+                {changes.map((change, index) => (
+                    <div
+                        key={`${change.field}-${index}`}
+                        className="flex justify-between gap-3 py-1.5"
+                    >
+                        <dt className="text-tx2">{change.field}</dt>
+                        <dd className="text-right font-medium break-all">
+                            {side === 'before'
+                                ? (change.before ?? '—')
+                                : change.now}
+                        </dd>
                     </div>
+                ))}
+            </dl>
+        </div>
+    );
+
+    return (
+        <div className="mt-2 flex flex-col gap-3 md:flex-row">
+            {card('Old details', 'before')}
+            {card('New details', 'now')}
+        </div>
+    );
+}
+
+function Entry({ row, partner }: { row: Row; partner: boolean }) {
+    // Added and Edited show their details; other changes are one line.
+    const details =
+        (row.event === 'created' || row.event === 'updated') &&
+        row.changes.length > 0;
+    const who = row.who
+        ? [
+              row.who.name,
+              row.who.username && `@${row.who.username}`,
+              row.who.role,
+              row.who.portal && PORTAL_LABEL[row.who.portal],
+          ]
+              .filter(Boolean)
+              .join(' · ')
+        : null;
+
+    return (
+        <div className="px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+                <StatusBadge
+                    status={EVENT_STATUS[row.event] ?? 'pending'}
+                    label={row.event_label}
+                />
+                <span className="font-medium whitespace-nowrap">
+                    {formatDateTime(row.at)}
+                </span>
+                {who && <span className="text-tx2">({who})</span>}
+                {row.from && row.to && row.from !== row.to && (
+                    <span className="text-tx2">
+                        ({word(row.from)} → {word(row.to)})
+                    </span>
+                )}
+                {!row.from && row.to && !details && (
+                    <span className="text-tx2">(Now {word(row.to)})</span>
+                )}
+                {partner && row.event === 'updated' && row.to && (
+                    <span className="text-tx2">
+                        (Now {row.to === 'active' ? 'Active' : 'Inactive'})
+                    </span>
+                )}
+            </div>
+            {row.reason && (
+                <div className="mt-1 text-xs text-tx2">
+                    Reason: {row.reason}
                 </div>
-            ))}
+            )}
+            {details && <OldNew changes={row.changes} />}
+        </div>
+    );
+}
+
+function AccountGroup({
+    group,
+    admin,
+    partner,
+    open,
+    onToggle,
+    onOnly,
+}: {
+    group: Group;
+    admin: boolean;
+    partner: boolean;
+    open: boolean;
+    onToggle: () => void;
+    onOnly: (() => void) | null;
+}) {
+    const { account } = group;
+
+    return (
+        <div className="border-b border-ln2 last:border-0">
+            <div className="flex items-start gap-3 px-3 py-2.5 hover:bg-sf2">
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    aria-expanded={open}
+                    className="flex flex-1 items-start gap-2 text-left"
+                >
+                    <ChevronRight
+                        className={cn(
+                            'mt-0.5 size-4 flex-none text-tx3 transition-transform',
+                            open && 'rotate-90',
+                        )}
+                    />
+                    <div className="min-w-0 flex-1">
+                        <div className="font-semibold">
+                            {account?.label ?? 'Deleted account'}
+                        </div>
+                        {account?.bank_name && (
+                            <div className="text-xs text-tx3">
+                                Bank:{' '}
+                                {[
+                                    account.holder,
+                                    account.bank_name,
+                                    account.account_number,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </div>
+                        )}
+                        {account?.upi_id && (
+                            <div className="text-xs text-tx3">
+                                UPI:{' '}
+                                {[account.upi_name, account.upi_id]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </div>
+                        )}
+                    </div>
+                    {admin && group.branch && (
+                        <div className="text-[13px] whitespace-nowrap text-tx2">
+                            {group.branch.name}
+                        </div>
+                    )}
+                    <div className="text-right text-xs whitespace-nowrap text-tx3">
+                        <div className="font-medium text-tx2">
+                            {group.rows.length}{' '}
+                            {group.rows.length === 1 ? 'change' : 'changes'}
+                        </div>
+                        <div>last {formatDateTime(group.rows[0].at)}</div>
+                    </div>
+                </button>
+                {onOnly && (
+                    <button
+                        type="button"
+                        onClick={onOnly}
+                        className="h-[26px] rounded-[7px] border border-ln px-2 text-xs text-tx2 hover:text-tx"
+                        title="Show only this account"
+                    >
+                        Only this
+                    </button>
+                )}
+            </div>
+            {open && (
+                <div className="divide-y divide-ln2 border-t border-ln2 bg-bg/40">
+                    {group.rows.map((row) => (
+                        <Entry key={row.id} row={row} partner={partner} />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }
@@ -129,6 +306,7 @@ function ChangeValues({
 export default function AccountLogs({
     portal,
     logs,
+    accounts,
     filters,
     period,
     account,
@@ -176,116 +354,10 @@ export default function AccountLogs({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
 
-    const columns: Column<Row>[] = [
-        {
-            key: 'at',
-            header: 'When',
-            cell: (row) => (
-                <span className="text-xs whitespace-nowrap">
-                    {formatDateTime(row.at)}
-                </span>
-            ),
-        },
-        {
-            key: 'account',
-            header: 'Account',
-            cell: (row) =>
-                row.account ? (
-                    <button
-                        type="button"
-                        onClick={() => visit({ account: row.account!.id })}
-                        className="text-left"
-                        title="Show only this account"
-                    >
-                        <div className="font-medium">{row.account.label}</div>
-                        {row.account.bank_name && (
-                            <div className="text-xs text-tx3">
-                                Bank:{' '}
-                                {[
-                                    row.account.holder,
-                                    row.account.bank_name,
-                                    row.account.account_number,
-                                ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </div>
-                        )}
-                        {row.account.upi_id && (
-                            <div className="text-xs text-tx3">
-                                UPI:{' '}
-                                {[row.account.upi_name, row.account.upi_id]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </div>
-                        )}
-                    </button>
-                ) : (
-                    '—'
-                ),
-        },
-        {
-            key: 'change',
-            header: 'Change',
-            cell: (row) => (
-                <div className="space-y-1">
-                    <StatusBadge
-                        status={EVENT_STATUS[row.event] ?? 'pending'}
-                        label={row.event_label}
-                    />
-                    {partner && row.event === 'updated' && row.to && (
-                        <div className="text-xs text-tx3">
-                            Now {row.to === 'active' ? 'Active' : 'Inactive'}
-                        </div>
-                    )}
-                </div>
-            ),
-        },
-        {
-            key: 'before',
-            header: 'Before',
-            cell: (row) => <ChangeValues changes={row.changes} side="before" />,
-        },
-        {
-            key: 'now',
-            header: 'Now',
-            cell: (row) => <ChangeValues changes={row.changes} side="now" />,
-        },
-        ...(partner
-            ? []
-            : ([
-                  {
-                      key: 'who',
-                      header: 'Who',
-                      cell: (row) => (
-                          <div className="whitespace-nowrap">
-                              <div className="font-medium">{row.who?.name}</div>
-                              <div className="text-xs text-tx3">
-                                  {[
-                                      row.who?.username &&
-                                          `@${row.who.username}`,
-                                      row.who?.role,
-                                      row.who?.portal &&
-                                          PORTAL_LABEL[row.who.portal],
-                                  ]
-                                      .filter(Boolean)
-                                      .join(' · ')}
-                              </div>
-                          </div>
-                      ),
-                  },
-                  {
-                      key: 'reason',
-                      header: 'Reason',
-                      cell: (row) => (
-                          <span className="block max-w-[280px] text-xs text-tx2">
-                              {row.reason ?? '—'}
-                          </span>
-                      ),
-                  },
-              ] as Column<Row>[])),
-        // The IP stays in the CSV export, not on screen (client, 2026-10-28).
-        ...(admin ? [branchColumn] : []),
-    ];
+    const groups = groupByAccount(logs.data);
+    // One account's log (its "Log" link): open; else closed until clicked.
+    const [open, setOpen] = useState<Record<string, boolean>>({});
+    const isOpen = (id: string) => open[id] ?? filters.account !== null;
 
     return (
         <>
@@ -375,36 +447,52 @@ export default function AccountLogs({
                     )}
                     <div className="flex-1" />
                     <span className="text-xs text-tx3">
+                        {accounts.total.toLocaleString('en-IN')}{' '}
+                        {accounts.total === 1 ? 'account' : 'accounts'} ·{' '}
                         {logs.total.toLocaleString('en-IN')} entries · newest
                         first
                     </span>
                 </div>
-                <div className="overflow-x-auto">
-                    <DataTable
-                        columns={columns}
-                        rows={logs.data}
-                        rowKey={(row) => row.id}
-                        empty={
-                            <EmptyState title="No account changes in this period" />
-                        }
-                    />
-                </div>
-                {(logs.prev_page_url || logs.next_page_url) && (
+                {groups.length === 0 ? (
+                    <EmptyState title="No account changes in this period" />
+                ) : (
+                    groups.map((group) => (
+                        <AccountGroup
+                            key={group.id}
+                            group={group}
+                            admin={admin}
+                            partner={partner}
+                            open={isOpen(group.id)}
+                            onToggle={() =>
+                                setOpen({
+                                    ...open,
+                                    [group.id]: !isOpen(group.id),
+                                })
+                            }
+                            onOnly={
+                                filters.account === null && group.account
+                                    ? () => visit({ account: group.id })
+                                    : null
+                            }
+                        />
+                    ))
+                )}
+                {(accounts.prev_page_url || accounts.next_page_url) && (
                     <div className="flex justify-end gap-2 px-3 py-2.5 text-xs">
-                        {logs.prev_page_url && (
+                        {accounts.prev_page_url && (
                             <Link
-                                href={logs.prev_page_url}
+                                href={accounts.prev_page_url}
                                 className="rounded-[7px] border border-ln px-2.5 py-1"
                             >
-                                ‹ Newer
+                                ‹ Newer accounts
                             </Link>
                         )}
-                        {logs.next_page_url && (
+                        {accounts.next_page_url && (
                             <Link
-                                href={logs.next_page_url}
+                                href={accounts.next_page_url}
                                 className="rounded-[7px] border border-ln px-2.5 py-1"
                             >
-                                Older ›
+                                Older accounts ›
                             </Link>
                         )}
                     </div>
