@@ -1,10 +1,10 @@
 import { router, usePage } from '@inertiajs/react';
 import { Component, Suspense, lazy, useState } from 'react';
 import type { ReactNode } from 'react';
-import { formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { UserType } from '@/types';
 import { Panel } from './data-table';
+import { FIGURE_COLORS, FigureTile } from './kpi-card';
 import { MultiSelect } from './multi-select';
 
 const ApexChart = lazy(() => import('./apex-chart'));
@@ -60,13 +60,6 @@ const METHODS: Record<string, string> = {
     upi_intent: 'UPI Intent',
     bank_transfer: 'Bank transfer',
     other: 'Other',
-};
-
-const COLORS = {
-    total: '#2563eb',
-    success: '#16a34a',
-    failed: '#dc2626',
-    pending: '#d97706',
 };
 
 /** "2026-09-25T14:30" in business time, for the date-time pickers. */
@@ -261,7 +254,7 @@ export function DashboardOverview({
                         <ApexChart
                             type="area"
                             name={`Successful (${measure})`}
-                            color={COLORS.success}
+                            color={FIGURE_COLORS.green}
                             categories={chart.points.map((p) => slot(p.at))}
                             values={chart.points.map((p) => pick(p, 'success'))}
                             xTitle="Time"
@@ -273,7 +266,7 @@ export function DashboardOverview({
                         <ApexChart
                             type="area"
                             name={`Failed (${measure})`}
-                            color={COLORS.failed}
+                            color={FIGURE_COLORS.red}
                             categories={chart.points.map((p) => slot(p.at))}
                             values={chart.points.map((p) => pick(p, 'failed'))}
                             xTitle="Time"
@@ -285,7 +278,7 @@ export function DashboardOverview({
                         <ApexChart
                             type="area"
                             name={`Total (${measure})`}
-                            color={COLORS.total}
+                            color={FIGURE_COLORS.blue}
                             categories={chart.points.map((p) => slot(p.at))}
                             values={chart.points.map((p) => pick(p, 'total'))}
                             xTitle="Time"
@@ -307,7 +300,7 @@ export function DashboardOverview({
                             <ApexChart
                                 type="bar"
                                 name={`Successful (${measure})`}
-                                color={COLORS.total}
+                                color={FIGURE_COLORS.blue}
                                 categories={chart.methods.map(
                                     (m) => METHODS[m.method] ?? m.method,
                                 )}
@@ -401,106 +394,48 @@ function DirectionSection({ overview }: { overview: Overview }) {
                 </span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <SummaryCard
-                    title={`Total ${isPayin ? 'Pay-in' : 'Pay-out'} Requests`}
+                <FigureTile
+                    label={`Total ${isPayin ? 'Pay-in' : 'Pay-out'} Requests`}
                     hint="Created in this period"
-                    color={COLORS.total}
+                    color="blue"
                     count={overview.summary.total_count}
                     amount={overview.summary.total_amount}
                 />
-                <SummaryCard
-                    title="Successful"
+                <FigureTile
+                    label="Successful"
                     hint={
                         isPayin
                             ? 'By approved time · counts in settlement'
                             : 'By paid time · counts in settlement'
                     }
-                    color={COLORS.success}
+                    color="green"
                     count={overview.summary.success_count}
                     amount={overview.summary.success_amount}
                 />
-                <SummaryCard
-                    title="Failed"
+                <FigureTile
+                    label="Failed"
                     hint={
                         isPayin
                             ? 'By declined / expired time'
                             : 'By failed time'
                     }
-                    color={COLORS.failed}
+                    color="red"
                     count={overview.summary.failed_count}
                     amount={overview.summary.failed_amount}
                 />
-                <SummaryCard
-                    title="Pending Now"
+                <FigureTile
+                    label="Pending Now"
                     hint={
                         isPayin
                             ? 'Waiting for branch approval · any date'
                             : 'Waiting to be paid · any date'
                     }
-                    color={COLORS.pending}
+                    color="orange"
                     count={overview.pending.count}
                     amount={overview.pending.amount}
                 />
             </div>
         </section>
-    );
-}
-
-/** A compact card with a coloured top edge: count and amount side by side. */
-function SummaryCard({
-    title,
-    hint,
-    color,
-    count,
-    amount,
-}: {
-    title: string;
-    hint: string;
-    color: string;
-    count: number;
-    amount: number;
-}) {
-    const money = formatPaise(amount);
-
-    return (
-        <Panel className="overflow-hidden">
-            <div className="h-1" style={{ background: color }} />
-            <div className="flex flex-col gap-2 px-4 pt-2.5 pb-3">
-                <div>
-                    <div className="flex items-center gap-2 text-[13px] font-semibold">
-                        <span
-                            className="size-2 flex-none rounded-full"
-                            style={{ background: color }}
-                        />
-                        {title}
-                    </div>
-                    <div
-                        className="truncate pl-4 text-[11px] text-tx3"
-                        title={hint}
-                    >
-                        {hint}
-                    </div>
-                </div>
-                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,5fr)] gap-3 pl-4">
-                    <div className="min-w-0">
-                        <div className="text-[11px] text-tx3">Count</div>
-                        <div className="truncate text-[19px] leading-tight font-bold tracking-[-.02em]">
-                            {count.toLocaleString('en-IN')}
-                        </div>
-                    </div>
-                    <div className="min-w-0">
-                        <div className="text-[11px] text-tx3">Amount</div>
-                        <div
-                            className="truncate text-[19px] leading-tight font-bold tracking-[-.02em]"
-                            style={{ color }}
-                            title={money}
-                        >
-                            {money}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </Panel>
     );
 }
 

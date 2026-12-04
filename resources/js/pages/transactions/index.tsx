@@ -12,7 +12,8 @@ import type { ReturnAction } from '@/components/pg/payout-return';
 import type { Column } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
 import { ViewTabs } from '@/components/pg/filter-bar';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
+import type { FigureColor } from '@/components/pg/kpi-card';
 import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import { PaymentHubHeader } from '@/components/pg/payment-hub';
 import {
@@ -197,23 +198,20 @@ const TABS: Record<'payin' | 'payout', [Group | 'all', string][]> = {
     ],
 };
 
-const KPIS: Record<
-    'payin' | 'payout',
-    [Group, string, string, 'ok' | 'wn' | 'hd' | 'er' | 'rv'][]
-> = {
+const KPIS: Record<'payin' | 'payout', [Group, string, FigureColor][]> = {
     payin: [
-        ['success', 'Success', '✓', 'ok'],
-        ['pending', 'Pending', '◷', 'wn'],
-        ['hold', 'On hold', '‖', 'hd'],
-        ['rejected', 'Declined', '✕', 'er'],
-        ['chargeback', 'Chargeback', '↺', 'rv'],
+        ['success', 'Success', 'green'],
+        ['pending', 'Pending', 'orange'],
+        ['hold', 'On hold', 'orange'],
+        ['rejected', 'Declined', 'red'],
+        ['chargeback', 'Chargeback', 'blue'],
     ],
     payout: [
-        ['success', 'Paid', '✓', 'ok'],
-        ['pending', 'Waiting for branch', '◷', 'wn'],
-        ['hold', 'Being paid', '‖', 'hd'],
-        ['rejected', 'Failed', '✕', 'er'],
-        ['return', 'Returned', '↺', 'rv'],
+        ['success', 'Paid', 'green'],
+        ['pending', 'Waiting for branch', 'orange'],
+        ['hold', 'Being paid', 'orange'],
+        ['rejected', 'Failed', 'red'],
+        ['return', 'Returned', 'blue'],
     ],
 };
 
@@ -537,23 +535,23 @@ export default function Transactions({
                 </>
             )}
 
-            <KpiGrid>
+            <FigureGrid>
                 {KPIS[direction]
                     .filter(
                         ([group]) =>
                             (group !== 'return' || returnsOpen) &&
                             (group !== 'chargeback' || chargebacksOpen),
                     )
-                    .map(([group, label, icon, tone]) => (
-                        <StatTile
+                    .map(([group, label, color]) => (
+                        <FigureTile
                             key={group}
                             label={label}
-                            value={`${formatPaise(figure(group).amount, 0)} · ${figure(group).count}`}
-                            icon={icon}
-                            tone={tone}
+                            color={color}
+                            count={figure(group).count}
+                            amount={figure(group).amount}
                         />
                     ))}
-            </KpiGrid>
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <ViewTabs
@@ -577,7 +575,9 @@ export default function Transactions({
                     <div className="border-b border-ln2 px-3 py-2.5">
                         <PeriodFilter period={period} onChange={visit} />
                         <p className="mt-1.5 text-[11.5px] text-tx3">
-                            The period applies by creation date.
+                            The period applies to finished ones (paid, approved,
+                            failed, declined) by the time they finished, and to
+                            waiting ones by creation time.
                         </p>
                         <div className="mt-2 empty:hidden">
                             <OlderOpenBanner

@@ -1,6 +1,8 @@
 import { router, useForm } from '@inertiajs/react';
 import { Check, Copy, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
+import type { FigureColor } from '@/components/pg/kpi-card';
 import { PgButton } from '@/components/pg/button';
 import { Panel, ViewDetails } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
@@ -23,7 +25,6 @@ import { useClipboard } from '@/hooks/use-clipboard';
 import { formatDateTime, formatRelative } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
-import { TONE_CLASSES } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import adminPayouts from '@/routes/admin/payouts';
 import branchPayouts from '@/routes/branch/payouts';
@@ -68,14 +69,11 @@ type Props = {
     detail?: TxnDetail | null;
 };
 
-const TAB_INFO: Record<
-    Tab,
-    { label: string; icon: string; tone: keyof typeof TONE_CLASSES }
-> = {
-    to_pay: { label: 'To pay', icon: '◷', tone: 'wn' },
-    paying: { label: 'Being paid', icon: '→', tone: 'in' },
-    paid: { label: 'Paid today', icon: '✓', tone: 'ok' },
-    failed: { label: 'Failed today', icon: '✕', tone: 'er' },
+const TAB_INFO: Record<Tab, { label: string; color: FigureColor }> = {
+    to_pay: { label: 'To pay', color: 'orange' },
+    paying: { label: 'Being paid', color: 'orange' },
+    paid: { label: 'Paid today', color: 'green' },
+    failed: { label: 'Failed today', color: 'red' },
 };
 
 type Dialog = null | { kind: 'complete' | 'fail' | 'reassign'; payout: Row };
@@ -217,41 +215,23 @@ export default function Payouts(props: Props) {
                 }
             />
 
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <FigureGrid>
                 {(Object.keys(TAB_INFO) as Tab[]).map((key) => (
-                    <button
+                    <FigureTile
                         key={key}
-                        type="button"
-                        onClick={() => visit({ tab: key })}
-                        className={cn(
-                            'flex flex-col gap-1 rounded-[10px] border bg-sf px-3.5 py-3 text-left',
-                            key === tab
-                                ? 'border-ac shadow-[0_0_0_3px_var(--color-acs)]'
-                                : 'border-ln hover:border-ac',
-                        )}
-                    >
-                        <span className="flex items-center gap-1.5 text-xs text-tx2">
-                            <span
-                                className={cn(
-                                    'grid size-5 place-items-center rounded text-[10px]',
-                                    TONE_CLASSES[TAB_INFO[key].tone],
-                                )}
-                            >
-                                {TAB_INFO[key].icon}
-                            </span>
-                            {period.range === 'today'
+                        label={
+                            period.range === 'today'
                                 ? TAB_INFO[key].label
-                                : TAB_INFO[key].label.replace(' today', '')}
-                        </span>
-                        <span className="text-lg font-semibold">
-                            {tabs[key].count}
-                        </span>
-                        <span className="text-xs text-tx3">
-                            {formatPaise(tabs[key].amount, 0)}
-                        </span>
-                    </button>
+                                : TAB_INFO[key].label.replace(' today', '')
+                        }
+                        color={TAB_INFO[key].color}
+                        count={tabs[key].count}
+                        amount={tabs[key].amount}
+                        active={key === tab}
+                        onClick={() => visit({ tab: key })}
+                    />
                 ))}
-            </div>
+            </FigureGrid>
 
             <Panel className="px-3 py-2.5">
                 <PeriodFilter period={period} onChange={visit} />

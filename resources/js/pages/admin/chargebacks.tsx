@@ -8,7 +8,7 @@ import { DataTable, Panel } from '@/components/pg/data-table';
 import type { Column } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
 import { ViewTabs } from '@/components/pg/filter-bar';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
 import {
     ReversalDateFilter,
@@ -333,26 +333,26 @@ export default function Chargebacks({
                 title="Chargebacks"
                 description="A customer’s bank took back an approved deposit. Branches raise them with the bank’s notice; approving books it today: the partner is debited the amount and the branch owes that much less. The deposit stays Success, and fees already earned stay earned."
             />
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label="Awaiting approval"
-                    value={`${formatPaise(totals.requested.amount, 0)} · ${totals.requested.count}`}
-                    icon="◷"
-                    tone="wn"
+                    color="orange"
+                    count={totals.requested.count}
+                    amount={totals.requested.amount}
                 />
-                <StatTile
+                <FigureTile
                     label="Approved"
-                    value={`${formatPaise(totals.approved.amount, 0)} · ${totals.approved.count}`}
-                    icon="↺"
-                    tone="er"
+                    color="red"
+                    count={totals.approved.count}
+                    amount={totals.approved.amount}
                 />
-                <StatTile
+                <FigureTile
                     label="Rejected"
-                    value={`${formatPaise(totals.rejected.amount, 0)} · ${totals.rejected.count}`}
-                    icon="✕"
-                    tone="nt"
+                    color="blue"
+                    count={totals.rejected.count}
+                    amount={totals.rejected.amount}
                 />
-            </KpiGrid>
+            </FigureGrid>
             <Panel className="overflow-hidden">
                 <ViewTabs
                     views={[

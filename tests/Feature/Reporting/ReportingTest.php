@@ -163,6 +163,12 @@ class ReportingTest extends TestCase
                 ->where('overview.payin.summary.success_count', 0)
                 ->where('overview.payin.pending.count', 1)); // pending is live, any day
 
+        // Admin › Deposit list: the same day as the dashboard.
+        $this->actingAs($this->admin)->get(route('admin.transactions.index', ['range' => 'today']))
+            ->assertInertia(fn ($page) => $page->where('summary.success.count', 3)->where('summary.success.amount', 1750000)->where('summary.pending.count', 1));
+        $this->actingAs($this->admin)->get(route('admin.transactions.index', ['range' => 'yesterday']))
+            ->assertInertia(fn ($page) => $page->where('summary.success.count', 0));
+
         // Report: by default the 3 approved + 1 declined today (not the pending one).
         $this->actingAs($this->admin)->get(route('admin.reports.show', ['report' => 'payins', 'range' => 'today']))
             ->assertInertia(fn ($page) => $page->where('totals._count', 4)->where('totals.amount', 2050000));

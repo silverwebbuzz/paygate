@@ -96,7 +96,10 @@ class TransactionController extends Controller
         $selected = $request->query('txn');
 
         $filters = self::filters($request, $actor);
-        // Created in the period (Today by default), strictly. The
+        // In the period (Today by default), strictly: waiting ones by when
+        // they were created, finished ones by when they finished (paid,
+        // approved, failed, declined, expired), the day the money moved, as
+        // the dashboard and settlement (client decision 2026-12-04). The
         // Chargebacks and Payout returns pages are work queues: every open
         // case, any date.
         // Those pages have their own date filter instead: which date, and
@@ -106,7 +109,7 @@ class TransactionController extends Controller
 
         $unfiltered = fn () => self::filtered(self::scoped($actor)->where('direction', $direction), $filters);
         $base = fn () => $unfiltered()
-            ->when($period !== null, fn (Builder $query) => $query->where(fn (Builder $query) => $period->apply($query, 'created_at')))
+            ->when($period !== null, fn (Builder $query) => self::inPeriod($query, $period, self::WAITING[$direction]))
             ->when($dates !== null, fn (Builder $query) => $dates->applyToTransactions(
                 $query,
                 $chargebacks ? 'chargeback' : 'return',
@@ -127,7 +130,8 @@ class TransactionController extends Controller
             ->when($group !== null && $group !== 'chargeback' && $group !== 'return', fn (Builder $query) => $query->whereIn('status', $groups[(string) $group] ?? []))
             ->when($group === null && $search === '' && self::ONLY_IN_OWN_TAB[$direction] !== [], fn (Builder $query) => $query->whereNotIn('status', self::ONLY_IN_OWN_TAB[$direction]))
             ->when($search !== '', fn (Builder $query) => self::search($query, $search))
-            ->latest('created_at')
+            // Latest activity first: finished ones by when they finished.
+            ->orderByRaw('COALESCE(decided_at, created_at) DESC')
             ->paginate(25)
             ->withQueryString();
 
@@ -173,6 +177,23 @@ class TransactionController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Webhook :type queued to send again.', ['type' => $event->event_type])]);
 
         return back();
+    }
+
+    /**
+     * Waiting rows created in the period, finished rows decided in it (a
+     * finished row without a decision time falls back to its creation).
+     *
+     * @param  Builder<Transaction>  $query
+     * @param  list<string>  $waiting
+     * @return Builder<Transaction>
+     */
+    public static function inPeriod(Builder $query, Period $period, array $waiting): Builder
+    {
+        return $query->where(fn (Builder $query) => $query
+            ->where(fn (Builder $query) => $query->whereIn('status', $waiting)->where(fn (Builder $query) => $period->apply($query, 'created_at')))
+            ->orWhere(fn (Builder $query) => $query->whereNotIn('status', $waiting)->where(fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $period->apply($query, 'decided_at'))
+                ->orWhere(fn (Builder $query) => $query->whereNull('decided_at')->where(fn (Builder $query) => $period->apply($query, 'created_at'))))));
     }
 
     /**

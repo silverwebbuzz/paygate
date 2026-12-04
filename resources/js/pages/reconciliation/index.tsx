@@ -5,7 +5,7 @@ import { DataTable, Panel } from '@/components/pg/data-table';
 import type { Column } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
 import { ViewTabs } from '@/components/pg/filter-bar';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PaymentHubHeader } from '@/components/pg/payment-hub';
 import { PeriodFilter, periodQuery } from '@/components/pg/period-filter';
 import type { PeriodValue } from '@/components/pg/period-filter';
@@ -200,32 +200,31 @@ export default function Reconciliation(props: Props) {
                 }
             />
 
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label={direction === 'payin' ? 'Approved' : 'Paid'}
-                    value={`${formatPaise(summary.all.amount, 0)} · ${summary.all.count}`}
-                    icon="✓"
-                    tone="nt"
+                    color="blue"
+                    count={summary.all.count}
+                    amount={summary.all.amount}
                 />
-                <StatTile
+                <FigureTile
                     label="Confirmed by the bank"
-                    value={`${formatPaise(summary.matched.amount, 0)} · ${summary.matched.count}`}
-                    icon="≡"
-                    tone="ok"
+                    color="green"
+                    count={summary.matched.count}
+                    amount={summary.matched.amount}
                 />
-                <StatTile
+                <FigureTile
                     label="Not in a statement yet"
-                    value={`${formatPaise(summary.missing.amount, 0)} · ${summary.missing.count}`}
-                    icon="?"
-                    tone="hd"
+                    color="orange"
+                    count={summary.missing.count}
+                    amount={summary.missing.amount}
                 />
-                <StatTile
+                <FigureTile
                     label="Open unsettled cases"
-                    value={String(props.open_cases)}
-                    icon="!"
-                    tone="wn"
+                    color="red"
+                    count={props.open_cases}
                 />
-            </KpiGrid>
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <ViewTabs
