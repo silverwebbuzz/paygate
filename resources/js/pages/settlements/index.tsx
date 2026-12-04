@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/pg/empty-state';
 import { Field, SelectInput, TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FormDialog } from '@/components/pg/form-dialog';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
 import { Segmented } from '@/components/pg/segmented';
 import { SimpleTable } from '@/components/pg/simple-table';
@@ -377,34 +377,30 @@ export default function Settlements(props: Props) {
                 }
             />
 
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label={portal === 'admin' ? 'To receive' : 'You owe'}
-                    value={formatPaise(kpis.to_receive)}
-                    icon="↓"
-                    tone="wn"
+                    color="blue"
+                    amount={kpis.to_receive}
                 />
-                <StatTile
+                <FigureTile
                     label={portal === 'admin' ? 'To pay' : 'Owed to you'}
-                    value={formatPaise(kpis.to_pay)}
-                    icon="↑"
-                    tone="in"
-                />
-                <StatTile
-                    label="Open settlements"
-                    value={String(counts.open)}
-                    icon="◷"
-                    tone="hd"
+                    color="blue"
+                    amount={kpis.to_pay}
                 />
                 {kpis.paid_today !== null && (
-                    <StatTile
+                    <FigureTile
                         label="Recorded today"
-                        value={formatPaise(kpis.paid_today)}
-                        icon="✓"
-                        tone="ok"
+                        color="green"
+                        amount={kpis.paid_today}
                     />
                 )}
-            </KpiGrid>
+                <FigureTile
+                    label="Open settlements"
+                    color="orange"
+                    count={counts.open}
+                />
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <ViewTabs
@@ -686,9 +682,7 @@ function SettlementDrawer({
                             'Paid',
                         ]}
                         rows={detail.lines.map((line) => [
-                            <span key="c">
-                                {line.counterpart.name}
-                            </span>,
+                            <span key="c">{line.counterpart.name}</span>,
                             <Signed key="o" value={line.figures.opening} />,
                             <Signed key="e" value={line.figures.closing} />,
                             <span key="n" className="whitespace-nowrap">

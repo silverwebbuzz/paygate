@@ -16,6 +16,8 @@ import type {
     OverviewFilters,
     OverviewOptions,
 } from './dashboard-overview';
+import { FigureGrid, FigureTile } from './kpi-card';
+import type { FigureColor } from './kpi-card';
 import { StatusBadge } from './status-badge';
 
 /** Shapes from App\Domain\Reporting\DashboardMetrics. */
@@ -70,13 +72,6 @@ export type DashboardProps = {
     overview: Overviews;
 };
 
-const SUB_TONES = {
-    up: 'text-ok',
-    down: 'text-er',
-    warn: 'text-wn',
-    neutral: 'text-tx3',
-};
-
 /**
  * Where each "needs attention" item leads, per portal, and the permission
  * that screen needs: items the user cannot open stay plain text.
@@ -117,25 +112,26 @@ function targetUrl(
     return link[0]().url;
 }
 
-/** "₹4.82 Cr", "₹38.42 L", "₹9,400" for tiles. */
-function compact(paise: number): string {
-    const rupees = Math.abs(paise) / 100;
-    const sign = paise < 0 ? '−' : '';
-
-    if (rupees >= 1e7) return `${sign}₹${(rupees / 1e7).toFixed(2)} Cr`;
-    if (rupees >= 1e5) return `${sign}₹${(rupees / 1e5).toFixed(2)} L`;
-
-    return sign + formatPaise(Math.abs(paise), rupees >= 1000 ? 0 : 2);
-}
-
 function kpiValue(kpi: Kpi): string {
     if (kpi.value === null) return '—';
     if (kpi.format === 'count') return kpi.value.toLocaleString('en-IN');
     if (kpi.format === 'signed')
-        return (kpi.value > 0 ? '+' : '') + compact(kpi.value);
+        return (kpi.value > 0 ? '+' : '') + formatPaise(kpi.value);
 
-    return compact(kpi.value);
+    return formatPaise(kpi.value);
 }
+
+/**
+ * Box colours of the KPI tiles (same meaning as everywhere: green =
+ * success, orange = waiting, red = failed, blue = the rest).
+ */
+const KPI_COLORS: Record<string, FigureColor> = {
+    successful: 'green',
+    pending: 'orange',
+    pending_deposits: 'orange',
+    unsettled_utr: 'orange',
+    failed: 'red',
+};
 
 function duration(seconds: number | null): string {
     if (seconds === null) return '—';
@@ -221,42 +217,17 @@ export function LiveDashboard({
             <div className="mt-2 text-sm font-semibold text-tx2">
                 Balances, settlement and operations
             </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-2.5">
+            <FigureGrid>
                 {metrics.kpis.map((kpi) => (
-                    <div
+                    <FigureTile
                         key={kpi.key}
-                        className="rounded-[10px] border border-ln bg-sf px-3.5 py-3"
-                    >
-                        <div className="text-xs text-tx2">{kpi.label}</div>
-                        <div
-                            className={cn(
-                                'mt-1 text-[19px] font-semibold tracking-[-.02em]',
-                                kpi.format === 'signed' &&
-                                    (kpi.value ?? 0) < 0 &&
-                                    'text-er',
-                            )}
-                            title={
-                                kpi.format === 'count' || kpi.value === null
-                                    ? undefined
-                                    : formatPaise(kpi.value)
-                            }
-                        >
-                            {kpiValue(kpi)}
-                        </div>
-                        {kpi.sub && (
-                            <div
-                                className={cn(
-                                    'mt-0.5 truncate text-xs',
-                                    SUB_TONES[kpi.sub.tone],
-                                )}
-                                title={kpi.sub.text}
-                            >
-                                {kpi.sub.text}
-                            </div>
-                        )}
-                    </div>
+                        label={kpi.label}
+                        hint={kpi.sub?.text}
+                        color={KPI_COLORS[kpi.key] ?? 'blue'}
+                        value={kpiValue(kpi)}
+                    />
                 ))}
-            </div>
+            </FigureGrid>
 
             {/* The Pay-in vs Pay-out volume chart was removed from every
                 portal (client request 2026-11-24); the outcome sits above

@@ -1,8 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { Panel } from '@/components/pg/data-table';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
-import { formatLimit, formatPaise } from '@/lib/money';
+import { formatLimit } from '@/lib/money';
 
 type Props = {
     balance: {
@@ -27,32 +27,28 @@ export default function Balance({ balance, limits, payouts_enabled }: Props) {
                 description="Money PayGate holds for you from your customers’ deposits (after fees), less payouts. Settled amounts are paid to you outside PayGate."
             />
 
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label="Balance"
-                    value={formatPaise(balance.balance)}
-                    icon="₹"
-                    tone="in"
+                    color="blue"
+                    amount={balance.balance}
                 />
-                <StatTile
-                    label="Held for payouts in progress"
-                    value={formatPaise(balance.reserved)}
-                    icon="◷"
-                    tone="wn"
-                />
-                <StatTile
+                <FigureTile
                     label="Available"
-                    value={formatPaise(balance.available)}
-                    icon="✓"
-                    tone="ok"
+                    color="green"
+                    amount={balance.available}
                 />
-                <StatTile
+                <FigureTile
+                    label="Held for payouts in progress"
+                    color="orange"
+                    amount={balance.reserved}
+                />
+                <FigureTile
                     label="Largest single payout now"
-                    value={formatPaise(balance.max_payout)}
-                    icon="↗"
-                    tone="nt"
+                    color="blue"
+                    amount={balance.max_payout}
                 />
-            </KpiGrid>
+            </FigureGrid>
 
             <Panel className="flex flex-col gap-2 p-5 text-[13px] leading-relaxed text-tx2">
                 <div className="text-sm font-semibold text-tx">

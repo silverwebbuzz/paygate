@@ -7,9 +7,8 @@ import type { AccountRow } from '@/components/pg/account-form-dialog';
 import { AccountTable } from '@/components/pg/account-table';
 import { PgButton } from '@/components/pg/button';
 import { Panel } from '@/components/pg/data-table';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
-import { formatPaise } from '@/lib/money';
 import accountsRoutes from '@/routes/branch/accounts';
 
 type Props = {
@@ -77,41 +76,36 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
                 }
             />
 
-            <KpiGrid>
-                <StatTile
-                    label="Active"
-                    value={String(count('active'))}
-                    icon="●"
-                    tone="ok"
-                />
-                <StatTile
-                    label="Waiting for PayGate"
-                    value={String(countVerification('pending'))}
-                    icon="◷"
-                    tone="wn"
-                />
-                <StatTile
-                    label="Unverified"
-                    value={String(countVerification('unverified'))}
-                    icon="○"
-                    tone="nt"
-                />
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label={
                         branch.deposit_limit_type === 'topup'
                             ? 'Deposit allowance left'
                             : 'Received today'
                     }
-                    value={formatPaise(
+                    color="blue"
+                    amount={
                         branch.deposit_limit_type === 'topup'
                             ? branch.deposit_topup_balance
-                            : usedToday,
-                        0,
-                    )}
-                    icon="₹"
-                    tone="in"
+                            : usedToday
+                    }
                 />
-            </KpiGrid>
+                <FigureTile
+                    label="Active"
+                    color="green"
+                    count={count('active')}
+                />
+                <FigureTile
+                    label="Waiting for PayGate"
+                    color="orange"
+                    count={countVerification('pending')}
+                />
+                <FigureTile
+                    label="Unverified"
+                    color="blue"
+                    count={countVerification('unverified')}
+                />
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <AccountTable

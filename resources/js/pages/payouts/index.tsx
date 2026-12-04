@@ -70,9 +70,9 @@ type Props = {
 };
 
 const TAB_INFO: Record<Tab, { label: string; color: FigureColor }> = {
+    paid: { label: 'Paid today', color: 'green' },
     to_pay: { label: 'To pay', color: 'orange' },
     paying: { label: 'Being paid', color: 'orange' },
-    paid: { label: 'Paid today', color: 'green' },
     failed: { label: 'Failed today', color: 'red' },
 };
 

@@ -16,7 +16,7 @@ import {
 } from '@/components/pg/period-filter';
 import type { OlderOpen, PeriodValue } from '@/components/pg/period-filter';
 import { FormDialog } from '@/components/pg/form-dialog';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PaymentHubHeader } from '@/components/pg/payment-hub';
 import {
     CompareBlock,
@@ -329,32 +329,30 @@ export default function Cases(props: Props) {
                 description="Bank statement lines that didn’t match a transaction exactly (same UTR, amount and account). Link each to its transaction, or close it with the reason."
             />
 
-            <KpiGrid>
-                <StatTile
-                    label="Open cases"
-                    value={String(counts.open)}
-                    icon="!"
-                    tone="hd"
-                />
-                <StatTile
-                    label={`Money received · ${kpis.credit_count} lines`}
-                    value={formatPaise(kpis.credit)}
-                    icon="+"
-                    tone="ok"
-                />
-                <StatTile
-                    label={`Money paid out · ${kpis.debit_count} lines`}
-                    value={formatPaise(kpis.debit)}
-                    icon="−"
-                    tone="er"
-                />
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label="Resolved today"
-                    value={String(kpis.resolved_today)}
-                    icon="✓"
-                    tone="ok"
+                    color="green"
+                    count={kpis.resolved_today}
                 />
-            </KpiGrid>
+                <FigureTile
+                    label="Open cases"
+                    color="orange"
+                    count={counts.open}
+                />
+                <FigureTile
+                    label="Money received · waiting"
+                    color="orange"
+                    count={kpis.credit_count}
+                    amount={kpis.credit}
+                />
+                <FigureTile
+                    label="Money paid out · waiting"
+                    color="orange"
+                    count={kpis.debit_count}
+                    amount={kpis.debit}
+                />
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <ViewTabs

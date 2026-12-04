@@ -63,11 +63,11 @@ type Props = {
 };
 
 const TAB_INFO: Record<Tab, { label: string; color: FigureColor }> = {
+    approved: { label: 'Approved today', color: 'green' },
     pending: { label: 'Pending', color: 'orange' },
     hold: { label: 'Payment hold', color: 'orange' },
-    awaiting: { label: 'Not paid yet', color: 'blue' },
-    approved: { label: 'Approved today', color: 'green' },
     declined: { label: 'Declined today', color: 'red' },
+    awaiting: { label: 'Not paid yet', color: 'blue' },
 };
 
 type Dialog = null | {

@@ -221,7 +221,7 @@ export default function Reconciliation(props: Props) {
                 />
                 <FigureTile
                     label="Open unsettled cases"
-                    color="red"
+                    color="orange"
                     count={props.open_cases}
                 />
             </FigureGrid>

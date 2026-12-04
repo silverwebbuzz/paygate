@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/pg/empty-state';
 import { Field, SelectInput, TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FormDialog } from '@/components/pg/form-dialog';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { MultiSelect } from '@/components/pg/multi-select';
 import { LiveIndicator } from '@/components/pg/page-header';
 import { PaymentHubHeader } from '@/components/pg/payment-hub';
@@ -631,44 +631,43 @@ export default function Statements(props: Props) {
                 }
             />
 
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label="Total records"
-                    value={String(counts.all)}
-                    icon="≡"
-                    tone="nt"
+                    color="blue"
+                    count={counts.all}
                 />
-                <StatTile
-                    label={`Total credit · ${kpis.credit_lines} lines`}
-                    value={formatPaise(kpis.credit)}
-                    icon="+"
-                    tone="ok"
+                <FigureTile
+                    label="Total credit"
+                    color="blue"
+                    count={kpis.credit_lines}
+                    amount={kpis.credit}
                 />
-                <StatTile
-                    label={`Total debit · ${kpis.debit_lines} lines`}
-                    value={formatPaise(kpis.debit)}
-                    icon="−"
-                    tone="er"
+                <FigureTile
+                    label="Total debit"
+                    color="blue"
+                    count={kpis.debit_lines}
+                    amount={kpis.debit}
                 />
-                <StatTile
-                    label="Pending · awaiting approval"
-                    value={formatPaise(kpis.pending)}
-                    icon="◷"
-                    tone="wn"
-                />
-                <StatTile
+                <FigureTile
                     label="Success · approved"
-                    value={formatPaise(kpis.approved)}
-                    icon="✓"
-                    tone="ok"
+                    color="green"
+                    count={counts.approved}
+                    amount={kpis.approved}
                 />
-                <StatTile
+                <FigureTile
+                    label="Pending · awaiting approval"
+                    color="orange"
+                    count={counts.pending}
+                    amount={kpis.pending}
+                />
+                <FigureTile
                     label="Unsettled · no linked transaction"
-                    value={formatPaise(kpis.unsettled)}
-                    icon="!"
-                    tone="hd"
+                    color="red"
+                    count={counts.unsettled}
+                    amount={kpis.unsettled}
                 />
-            </KpiGrid>
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <PeriodFilter

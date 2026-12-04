@@ -413,17 +413,6 @@ function DirectionSection({ overview }: { overview: Overview }) {
                     amount={overview.summary.success_amount}
                 />
                 <FigureTile
-                    label="Failed"
-                    hint={
-                        isPayin
-                            ? 'By declined / expired time'
-                            : 'By failed time'
-                    }
-                    color="red"
-                    count={overview.summary.failed_count}
-                    amount={overview.summary.failed_amount}
-                />
-                <FigureTile
                     label="Pending Now"
                     hint={
                         isPayin
@@ -433,6 +422,17 @@ function DirectionSection({ overview }: { overview: Overview }) {
                     color="orange"
                     count={overview.pending.count}
                     amount={overview.pending.amount}
+                />
+                <FigureTile
+                    label="Failed"
+                    hint={
+                        isPayin
+                            ? 'By declined / expired time'
+                            : 'By failed time'
+                    }
+                    color="red"
+                    count={overview.summary.failed_count}
+                    amount={overview.summary.failed_amount}
                 />
             </div>
         </section>

@@ -3,7 +3,7 @@ import { History } from 'lucide-react';
 import { AccountTable } from '@/components/pg/account-table';
 import type { AccountRow } from '@/components/pg/account-form-dialog';
 import { Panel } from '@/components/pg/data-table';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
 import accountsRoutes from '@/routes/partner/accounts';
 
@@ -32,20 +32,15 @@ export default function PartnerAccounts({ accounts }: Props) {
                 }
             />
 
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label="Active"
-                    value={String(accounts.length)}
-                    icon="●"
-                    tone="ok"
+                    color="green"
+                    count={accounts.length}
                 />
-                <StatTile
-                    label="Bank accounts"
-                    value={String(banks)}
-                    icon="₹"
-                />
-                <StatTile label="UPI IDs" value={String(upis)} icon="@" />
-            </KpiGrid>
+                <FigureTile label="Bank accounts" color="blue" count={banks} />
+                <FigureTile label="UPI IDs" color="blue" count={upis} />
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <AccountTable

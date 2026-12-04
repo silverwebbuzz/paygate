@@ -12,7 +12,7 @@ import { KeyValues } from '@/components/pg/drawer';
 import { TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FormDialog } from '@/components/pg/form-dialog';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { MultiSelect } from '@/components/pg/multi-select';
 import { PageHeader } from '@/components/pg/page-header';
 import { formatLimit } from '@/lib/money';
@@ -119,32 +119,28 @@ export default function AdminAccounts({
                 }
             />
 
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label="Active"
-                    value={String(counts.active ?? 0)}
-                    icon="●"
-                    tone="ok"
+                    color="green"
+                    count={counts.active ?? 0}
                 />
-                <StatTile
-                    label="Pending"
-                    value={String(counts.pending ?? 0)}
-                    icon="◷"
-                    tone="wn"
-                />
-                <StatTile
+                <FigureTile
                     label="Verified"
-                    value={String(counts.verified ?? 0)}
-                    icon="✓"
-                    tone="ok"
+                    color="green"
+                    count={counts.verified ?? 0}
                 />
-                <StatTile
+                <FigureTile
+                    label="Pending"
+                    color="orange"
+                    count={counts.pending ?? 0}
+                />
+                <FigureTile
                     label="Unverified"
-                    value={String(counts.unverified ?? 0)}
-                    icon="○"
-                    tone="nt"
+                    color="blue"
+                    count={counts.unverified ?? 0}
                 />
-            </KpiGrid>
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <div className="flex items-center border-b border-ln2">

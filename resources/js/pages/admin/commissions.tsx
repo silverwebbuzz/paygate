@@ -2,7 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { DataTable, Panel } from '@/components/pg/data-table';
 import type { Column } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
 import { PeriodFilter, periodQuery } from '@/components/pg/period-filter';
 import type { PeriodQuery, PeriodValue } from '@/components/pg/period-filter';
@@ -56,9 +56,7 @@ export default function Commissions({ by, period, rows, totals }: Props) {
         {
             key: 'party',
             header: by === 'partner' ? 'Partner' : 'Branch',
-            cell: (row) => (
-                <span>{row.name}</span>
-            ),
+            cell: (row) => <span>{row.name}</span>,
         },
         {
             key: 'payin',
@@ -138,32 +136,28 @@ export default function Commissions({ by, period, rows, totals }: Props) {
                 }
             />
 
-            <KpiGrid>
-                <StatTile
+            <FigureGrid>
+                <FigureTile
                     label="Volume"
-                    value={formatPaise(totals.volume, 0)}
-                    icon="≡"
-                    tone="nt"
+                    color="blue"
+                    amount={totals.volume}
                 />
-                <StatTile
-                    label="Partners paid"
-                    value={formatPaise(totals.partner_commission)}
-                    icon="↓"
-                    tone="in"
-                />
-                <StatTile
-                    label="Branches earned"
-                    value={formatPaise(totals.branch_commission)}
-                    icon="↑"
-                    tone="wn"
-                />
-                <StatTile
+                <FigureTile
                     label="Platform margin"
-                    value={formatPaise(totals.margin)}
-                    icon="✓"
-                    tone="ok"
+                    color="green"
+                    amount={totals.margin}
                 />
-            </KpiGrid>
+                <FigureTile
+                    label="Partners paid"
+                    color="blue"
+                    amount={totals.partner_commission}
+                />
+                <FigureTile
+                    label="Branches earned"
+                    color="blue"
+                    amount={totals.branch_commission}
+                />
+            </FigureGrid>
 
             <Panel className="overflow-hidden">
                 <PeriodFilter

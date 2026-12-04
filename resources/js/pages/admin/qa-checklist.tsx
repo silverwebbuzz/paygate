@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { PgButton } from '@/components/pg/button';
 import { Panel } from '@/components/pg/data-table';
 import { Field, SelectInput, TextInput } from '@/components/pg/field';
-import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
+import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
 import { Segmented } from '@/components/pg/segmented';
 import { formatDateTime, formatRelative } from '@/lib/dates';
@@ -187,37 +187,29 @@ export default function QaChecklist(props: Props) {
                 </Panel>
             )}
 
-            <KpiGrid>
-                <StatTile
-                    label="Checks"
-                    value={String(items.length)}
-                    icon="≡"
-                />
-                <StatTile
+            <FigureGrid>
+                <FigureTile label="Checks" color="blue" count={items.length} />
+                <FigureTile
                     label="Tested: pass"
-                    value={String(totals.pass)}
-                    icon="✓"
-                    tone="ok"
+                    color="green"
+                    count={totals.pass}
                 />
-                <StatTile
-                    label="Tested: fail"
-                    value={String(totals.fail)}
-                    icon="✕"
-                    tone="er"
-                />
-                <StatTile
+                <FigureTile
                     label="Not tested yet"
-                    value={String(totals.untested)}
-                    icon="○"
-                    tone="wn"
+                    color="orange"
+                    count={totals.untested}
                 />
-                <StatTile
+                <FigureTile
+                    label="Tested: fail"
+                    color="red"
+                    count={totals.fail}
+                />
+                <FigureTile
                     label="Automated: passed / failed"
+                    color={totals.autoFailed > 0 ? 'red' : 'blue'}
                     value={`${totals.autoPassed} / ${totals.autoFailed}`}
-                    icon="⚙"
-                    tone={totals.autoFailed > 0 ? 'er' : 'in'}
                 />
-            </KpiGrid>
+            </FigureGrid>
 
             <div className="grid gap-3 lg:grid-cols-[1fr_1.2fr]">
                 <Panel className="flex flex-col gap-2 p-4 text-[13px]">

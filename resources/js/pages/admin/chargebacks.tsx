@@ -335,20 +335,20 @@ export default function Chargebacks({
             />
             <FigureGrid>
                 <FigureTile
+                    label="Approved"
+                    color="green"
+                    count={totals.approved.count}
+                    amount={totals.approved.amount}
+                />
+                <FigureTile
                     label="Awaiting approval"
                     color="orange"
                     count={totals.requested.count}
                     amount={totals.requested.amount}
                 />
                 <FigureTile
-                    label="Approved"
-                    color="red"
-                    count={totals.approved.count}
-                    amount={totals.approved.amount}
-                />
-                <FigureTile
                     label="Rejected"
-                    color="blue"
+                    color="red"
                     count={totals.rejected.count}
                     amount={totals.rejected.amount}
                 />

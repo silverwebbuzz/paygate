@@ -1,5 +1,4 @@
 import { formatPaise } from '@/lib/money';
-import { TONE_CLASSES } from '@/lib/status';
 import type { Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
@@ -35,44 +34,38 @@ export function KpiCard({
     );
 }
 
-/** Compact metric with an icon tile (design: transaction summary row). */
+/** Which box colour each status tone gets (FIGURE_COLORS). */
+const TONE_COLORS: Record<Tone, FigureColor> = {
+    ok: 'green',
+    er: 'red',
+    wn: 'orange',
+    hd: 'orange',
+    in: 'blue',
+    rv: 'blue',
+    nt: 'blue',
+};
+
+/**
+ * One value in the shared box style (client request 2026-12-04: every
+ * page's top boxes look the same). `icon` is no longer shown; kept so
+ * callers need no change. Prefer FigureTile for count and amount.
+ */
 export function StatTile({
     label,
     value,
-    icon,
     tone = 'nt',
 }: {
     label: string;
     value: string;
-    icon: string;
+    icon?: string;
     tone?: Tone;
 }) {
-    return (
-        <div className="flex items-center gap-3 rounded-[10px] border border-ln bg-sf px-3.5 py-3">
-            <span
-                className={cn(
-                    'grid size-[30px] place-items-center rounded-lg text-xs',
-                    TONE_CLASSES[tone],
-                )}
-            >
-                {icon}
-            </span>
-            <div>
-                <div className="text-xs text-tx2">{label}</div>
-                <div className="mt-px text-lg font-semibold tracking-[-.02em]">
-                    {value}
-                </div>
-            </div>
-        </div>
-    );
+    return <FigureTile label={label} color={TONE_COLORS[tone]} value={value} />;
 }
 
+/** A row of boxes (same as FigureGrid). */
 export function KpiGrid({ children }: { children: React.ReactNode }) {
-    return (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-2.5">
-            {children}
-        </div>
-    );
+    return <FigureGrid>{children}</FigureGrid>;
 }
 
 /**
@@ -89,9 +82,15 @@ export const FIGURE_COLORS = {
 export type FigureColor = keyof typeof FIGURE_COLORS;
 
 /**
- * A box with a coloured top edge: title, an optional grey line, then Count
- * and Amount side by side (amount in the box's colour), as on the
- * dashboard. Clickable when `onClick` is given (e.g. a queue's tab).
+ * The shared top box (client requests 2026-12-04): a coloured top edge,
+ * title, an optional grey line, then Count and Amount side by side (amount
+ * in the box's colour), as on the dashboard. With only one of count,
+ * amount or `value` it shows that one value, in the box's colour.
+ * Clickable when `onClick` is given (e.g. a queue's tab).
+ *
+ * Colours: blue = total / other, green = success, orange = waiting,
+ * red = failed. Order on every page: total, success, waiting, failed,
+ * then the rest.
  */
 export function FigureTile({
     label,
@@ -99,19 +98,22 @@ export function FigureTile({
     color,
     count,
     amount,
+    value,
     onClick,
     active = false,
 }: {
     label: string;
     hint?: string;
     color: FigureColor;
-    count: number;
+    count?: number;
     amount?: number;
+    value?: string;
     onClick?: () => void;
     active?: boolean;
 }) {
     const hex = FIGURE_COLORS[color];
     const money = amount === undefined ? null : formatPaise(amount);
+    const single = value ?? money ?? (count ?? 0).toLocaleString('en-IN');
     const body = (
         <>
             <span className="block h-1" style={{ background: hex }} />
@@ -133,16 +135,16 @@ export function FigureTile({
                         </span>
                     )}
                 </span>
-                <span className="grid grid-cols-[minmax(0,2fr)_minmax(0,5fr)] gap-3 pl-4">
-                    <span className="min-w-0">
-                        <span className="block text-[11px] text-tx3">
-                            Count
+                {count !== undefined && money !== null ? (
+                    <span className="grid grid-cols-[minmax(0,2fr)_minmax(0,5fr)] gap-3 pl-4">
+                        <span className="min-w-0">
+                            <span className="block text-[11px] text-tx3">
+                                Count
+                            </span>
+                            <span className="block truncate text-[19px] leading-tight font-bold tracking-[-.02em] text-tx">
+                                {count.toLocaleString('en-IN')}
+                            </span>
                         </span>
-                        <span className="block truncate text-[19px] leading-tight font-bold tracking-[-.02em] text-tx">
-                            {count.toLocaleString('en-IN')}
-                        </span>
-                    </span>
-                    {money !== null && (
                         <span className="min-w-0">
                             <span className="block text-[11px] text-tx3">
                                 Amount
@@ -155,8 +157,16 @@ export function FigureTile({
                                 {money}
                             </span>
                         </span>
-                    )}
-                </span>
+                    </span>
+                ) : (
+                    <span
+                        className="block truncate pl-4 text-[19px] leading-tight font-bold tracking-[-.02em]"
+                        style={{ color: hex }}
+                        title={single}
+                    >
+                        {single}
+                    </span>
+                )}
             </span>
         </>
     );
