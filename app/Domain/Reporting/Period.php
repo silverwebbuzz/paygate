@@ -125,6 +125,9 @@ final class Period
     private static function custom(?string $from, ?string $to, string $zone): array
     {
         // A date ("2026-09-25", the whole day) or a date and time ("2026-09-25T14:30").
+        // Some browsers add seconds ("2026-09-25T14:30:00"): kept to the minute.
+        $from = is_string($from) && strlen($from) === 19 ? substr($from, 0, 16) : $from;
+        $to = is_string($to) && strlen($to) === 19 ? substr($to, 0, 16) : $to;
         $valid = fn (?string $date) => is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/', $date) === 1;
 
         if (! $valid($from) || ! $valid($to) || $from > $to) {
@@ -168,14 +171,18 @@ final class Period
     public function toArray(): array
     {
         $zone = (string) config('app.business_timezone');
-        $to = $this->to->setTimezone($zone);
         $from = $this->from->setTimezone($zone);
+        // Inclusive end for the date pickers and the label: a period that
+        // ends at a set time ([from, to)) shows its last minute, the End
+        // Date the user chose, so searching again keeps the same period
+        // (custom() adds the minute back) instead of moving a minute on.
+        $to = $this->to->setTimezone($zone);
+        $to = in_array($this->range, ['yesterday', 'prev_month', 'custom'], true) ? $to->subMinute() : $to;
 
         return [
             'range' => $this->range,
             'from' => $from->toIso8601String(),
             'to' => $to->toIso8601String(),
-            // Inclusive dates for the date pickers.
             'label' => $from->format('d M Y, H:i').' – '.$to->format('d M Y, H:i'),
         ];
     }

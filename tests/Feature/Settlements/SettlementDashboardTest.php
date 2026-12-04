@@ -130,4 +130,49 @@ class SettlementDashboardTest extends TestCase
         // Without settlements.view: no dashboard.
         $this->actingAs($this->operator)->get(route('branch.settlement-dashboard'))->assertForbidden();
     }
+
+    public function test_the_start_and_end_dates_filter_and_stay_as_chosen_in_every_portal()
+    {
+        $this->travelTo(now()->setTimezone('Asia/Kolkata')->setTime(12, 0));
+        $this->approved();
+        $day = now()->setTimezone('Asia/Kolkata');
+        $this->travel(2)->days();
+        $at = fn (int $hour, int $minute = 0) => $day->setTime($hour, $minute)->format('Y-m-d\TH:i');
+
+        foreach ([
+            [$this->admin, 'admin.settlement-dashboard', ['side' => 'partner'], 'figures.total'],
+            [$this->admin, 'admin.settlement-dashboard', ['side' => 'branch'], 'figures.total'],
+            [$this->admin, 'admin.settlement-dashboard', ['side' => 'admin'], 'figures.admin.partner'],
+            [$this->branchOwner, 'branch.settlement-dashboard', [], 'figures.total'],
+            [$this->partnerOwner, 'partner.settlement-dashboard', [], 'figures.total'],
+        ] as [$user, $route, $query, $figures]) {
+            // Start and End Date around the deposit: it is counted, and the
+            // dates come back exactly as chosen (no minute added), so the
+            // next Search keeps the same period.
+            $this->actingAs($user)->get(route($route, [...$query, 'range' => 'custom', 'from' => $at(11, 0), 'to' => $at(12, 0)]))
+                ->assertInertia(fn ($page) => $page
+                    ->where('period.range', 'custom')
+                    ->where('period.from', fn ($from) => str_starts_with($from, $at(11, 0)))
+                    ->where('period.to', fn ($to) => str_starts_with($to, $at(12, 0)))
+                    ->where("{$figures}.deposit.count", 1));
+
+            // Ending a minute before it, or starting a minute after: not counted.
+            $this->actingAs($user)->get(route($route, [...$query, 'range' => 'custom', 'from' => $at(0, 0), 'to' => $at(11, 59)]))
+                ->assertInertia(fn ($page) => $page->where("{$figures}.deposit.count", 0));
+            $this->actingAs($user)->get(route($route, [...$query, 'range' => 'custom', 'from' => $at(12, 1), 'to' => $at(23, 59)]))
+                ->assertInertia(fn ($page) => $page->where("{$figures}.deposit.count", 0));
+
+            // Whole days (dates only), and seconds from the browser.
+            $this->actingAs($user)->get(route($route, [...$query, 'range' => 'custom', 'from' => $day->toDateString(), 'to' => $day->toDateString()]))
+                ->assertInertia(fn ($page) => $page
+                    ->where('period.to', fn ($to) => str_starts_with($to, $at(23, 59)))
+                    ->where("{$figures}.deposit.count", 1));
+            $this->actingAs($user)->get(route($route, [...$query, 'range' => 'custom', 'from' => $at(11, 0).':00', 'to' => $at(12, 0).':00']))
+                ->assertInertia(fn ($page) => $page->where("{$figures}.deposit.count", 1));
+
+            // Start after the end: refused with a message.
+            $this->actingAs($user)->from(route($route, $query))->get(route($route, [...$query, 'range' => 'custom', 'from' => $at(13, 0), 'to' => $at(12, 0)]))
+                ->assertSessionHasErrors('from');
+        }
+    }
 }

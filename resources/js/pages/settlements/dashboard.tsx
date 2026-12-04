@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Panel } from '@/components/pg/data-table';
@@ -94,6 +94,10 @@ export default function SettlementDashboard({
         from: local(period.from),
         to: local(period.to),
     });
+    // A wrong Start / End Date comes back as a validation error (?from=).
+    const dateError = usePage<{ errors: Record<string, string> }>().props.errors
+        ?.from;
+    const datesWrong = !draft.from || !draft.to || draft.from > draft.to;
 
     const url = (to: Side = side) =>
         portal === 'admin'
@@ -170,10 +174,20 @@ export default function SettlementDashboard({
                     className="flex flex-wrap items-end gap-2"
                     onSubmit={(event) => {
                         event.preventDefault();
+                        if (datesWrong) return;
+                        // Dates not touched: keep the range (Today, 7 Days,
+                        // ...) and only apply the partner / branch filters.
+                        const datesChanged =
+                            draft.from !== local(period.from) ||
+                            draft.to !== local(period.to);
                         visit({
-                            range: 'custom',
-                            from: draft.from,
-                            to: draft.to,
+                            ...(datesChanged
+                                ? {
+                                      range: 'custom',
+                                      from: draft.from,
+                                      to: draft.to,
+                                  }
+                                : keepPeriod),
                             partners: draft.partners,
                             branches: draft.branches,
                         });
@@ -184,6 +198,8 @@ export default function SettlementDashboard({
                         <input
                             type="datetime-local"
                             value={draft.from}
+                            max={draft.to || undefined}
+                            required
                             onChange={(event) =>
                                 setDraft({ ...draft, from: event.target.value })
                             }
@@ -195,6 +211,8 @@ export default function SettlementDashboard({
                         <input
                             type="datetime-local"
                             value={draft.to}
+                            min={draft.from || undefined}
+                            required
                             onChange={(event) =>
                                 setDraft({ ...draft, to: event.target.value })
                             }
@@ -222,11 +240,18 @@ export default function SettlementDashboard({
                     )}
                     <button
                         type="submit"
-                        className="h-10 min-w-[140px] rounded-lg bg-brand px-6 text-[13px] font-semibold text-white hover:brightness-110"
+                        disabled={datesWrong}
+                        className="h-10 min-w-[140px] rounded-lg bg-brand px-6 text-[13px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
                     >
                         Search
                     </button>
                 </form>
+                {(dateError || (draft.from && draft.to && datesWrong)) && (
+                    <div className="mt-2 text-xs text-er">
+                        {dateError ??
+                            'The Start Date must be on or before the End Date.'}
+                    </div>
+                )}
                 <div className="mt-2 text-xs text-tx3">{period.label}</div>
             </Panel>
 
