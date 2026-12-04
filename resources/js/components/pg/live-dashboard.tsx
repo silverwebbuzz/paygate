@@ -1,36 +1,36 @@
-import { Head, Link, router, usePage } from "@inertiajs/react";
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
-import { formatRelative } from "@/lib/dates";
-import { formatPaise } from "@/lib/money";
-import { TONE_CLASSES, statusStyle } from "@/lib/status";
-import { cn } from "@/lib/utils";
-import admin from "@/routes/admin";
-import branch from "@/routes/branch";
-import partner from "@/routes/partner";
-import type { UserType } from "@/types";
-import { Panel } from "./data-table";
-import { DashboardOverview } from "./dashboard-overview";
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { formatRelative } from '@/lib/dates';
+import { formatPaise } from '@/lib/money';
+import { TONE_CLASSES, statusStyle } from '@/lib/status';
+import { cn } from '@/lib/utils';
+import admin from '@/routes/admin';
+import branch from '@/routes/branch';
+import partner from '@/routes/partner';
+import type { UserType } from '@/types';
+import { Panel } from './data-table';
+import { DashboardOverview } from './dashboard-overview';
 import type {
-    Overview,
+    Overviews,
     OverviewFilters,
     OverviewOptions,
-} from "./dashboard-overview";
-import { StatusBadge } from "./status-badge";
+} from './dashboard-overview';
+import { StatusBadge } from './status-badge';
 
 /** Shapes from App\Domain\Reporting\DashboardMetrics. */
 type Kpi = {
     key: string;
     label: string;
     value: number | null;
-    format: "money" | "count" | "signed";
-    sub: { text: string; tone: "up" | "down" | "warn" | "neutral" } | null;
+    format: 'money' | 'count' | 'signed';
+    sub: { text: string; tone: 'up' | 'down' | 'warn' | 'neutral' } | null;
 };
 
 type Metrics = {
     kpis: Kpi[];
     chart: {
-        bucket: "hour" | "day";
+        bucket: 'hour' | 'day';
         points: { at: string; payin: number; payout: number }[];
         payin_total: number;
         payout_total: number;
@@ -67,14 +67,14 @@ export type DashboardProps = {
     organisation: string | null;
     filters: OverviewFilters;
     options: OverviewOptions;
-    overview: Overview;
+    overview: Overviews;
 };
 
 const SUB_TONES = {
-    up: "text-ok",
-    down: "text-er",
-    warn: "text-wn",
-    neutral: "text-tx3",
+    up: 'text-ok',
+    down: 'text-er',
+    warn: 'text-wn',
+    neutral: 'text-tx3',
 };
 
 /**
@@ -89,21 +89,21 @@ function targetUrl(
     type Target = [() => { url: string }, string | null];
     const links: Record<UserType, Record<string, Target>> = {
         admin: {
-            deposits: [admin.deposits.index, "payins.view"],
-            cases: [admin.cases.index, "reconciliation.view"],
-            payouts: [admin.payouts.index, "payouts.view"],
-            accounts: [admin.accounts.index, "accounts.view"],
-            adjustments: [admin.adjustments.index, "adjustments.view"],
+            deposits: [admin.deposits.index, 'payins.view'],
+            cases: [admin.cases.index, 'reconciliation.view'],
+            payouts: [admin.payouts.index, 'payouts.view'],
+            accounts: [admin.accounts.index, 'accounts.view'],
+            adjustments: [admin.adjustments.index, 'adjustments.view'],
         },
         branch: {
-            deposits: [branch.deposits.index, "payins.view"],
-            cases: [branch.cases.index, "reconciliation.view"],
-            payouts: [branch.payouts.index, "payouts.view"],
-            accounts: [branch.accounts.index, "accounts.view"],
+            deposits: [branch.deposits.index, 'payins.view'],
+            cases: [branch.cases.index, 'reconciliation.view'],
+            payouts: [branch.payouts.index, 'payouts.view'],
+            accounts: [branch.accounts.index, 'accounts.view'],
         },
         partner: {
-            payins: [partner.payins.index, "payins.view"],
-            payout_history: [partner.payouts.index, "payouts.view"],
+            payins: [partner.payins.index, 'payins.view'],
+            payout_history: [partner.payouts.index, 'payouts.view'],
             developers: [partner.developers.show, null],
         },
     };
@@ -120,7 +120,7 @@ function targetUrl(
 /** "₹4.82 Cr", "₹38.42 L", "₹9,400" for tiles. */
 function compact(paise: number): string {
     const rupees = Math.abs(paise) / 100;
-    const sign = paise < 0 ? "−" : "";
+    const sign = paise < 0 ? '−' : '';
 
     if (rupees >= 1e7) return `${sign}₹${(rupees / 1e7).toFixed(2)} Cr`;
     if (rupees >= 1e5) return `${sign}₹${(rupees / 1e5).toFixed(2)} L`;
@@ -129,16 +129,16 @@ function compact(paise: number): string {
 }
 
 function kpiValue(kpi: Kpi): string {
-    if (kpi.value === null) return "—";
-    if (kpi.format === "count") return kpi.value.toLocaleString("en-IN");
-    if (kpi.format === "signed")
-        return (kpi.value > 0 ? "+" : "") + compact(kpi.value);
+    if (kpi.value === null) return '—';
+    if (kpi.format === 'count') return kpi.value.toLocaleString('en-IN');
+    if (kpi.format === 'signed')
+        return (kpi.value > 0 ? '+' : '') + compact(kpi.value);
 
     return compact(kpi.value);
 }
 
 function duration(seconds: number | null): string {
-    if (seconds === null) return "—";
+    if (seconds === null) return '—';
     const minutes = Math.floor(seconds / 60);
 
     return minutes >= 60
@@ -177,7 +177,7 @@ export function LiveDashboard({
 
     useEffect(() => {
         const refresh = setInterval(
-            () => router.reload({ only: ["metrics", "overview"] }),
+            () => router.reload({ only: ['metrics', 'overview'] }),
             30000,
         );
         const clock = setInterval(() => tick((n) => n + 1), 5000);
@@ -199,7 +199,7 @@ export function LiveDashboard({
                 <div>
                     <div className="flex items-center gap-1.5 text-xs font-medium text-ok">
                         <span className="size-1.5 animate-pulse rounded-full bg-ok" />
-                        Live · refreshed{" "}
+                        Live · refreshed{' '}
                         {formatRelative(metrics.generated_at).toLowerCase()}
                     </div>
                     <h1 className="mt-1 text-[22px] font-semibold tracking-[-.015em]">
@@ -230,13 +230,13 @@ export function LiveDashboard({
                         <div className="text-xs text-tx2">{kpi.label}</div>
                         <div
                             className={cn(
-                                "mt-1 text-[19px] font-semibold tracking-[-.02em]",
-                                kpi.format === "signed" &&
+                                'mt-1 text-[19px] font-semibold tracking-[-.02em]',
+                                kpi.format === 'signed' &&
                                     (kpi.value ?? 0) < 0 &&
-                                    "text-er",
+                                    'text-er',
                             )}
                             title={
-                                kpi.format === "count" || kpi.value === null
+                                kpi.format === 'count' || kpi.value === null
                                     ? undefined
                                     : formatPaise(kpi.value)
                             }
@@ -246,7 +246,7 @@ export function LiveDashboard({
                         {kpi.sub && (
                             <div
                                 className={cn(
-                                    "mt-0.5 truncate text-xs",
+                                    'mt-0.5 truncate text-xs',
                                     SUB_TONES[kpi.sub.tone],
                                 )}
                                 title={kpi.sub.text}
@@ -281,7 +281,7 @@ export function LiveDashboard({
                                 style={{
                                     background:
                                         decided === 0
-                                            ? "var(--pg-sf2)"
+                                            ? 'var(--pg-sf2)'
                                             : `conic-gradient(var(--pg-ok) 0 ${pct(o.success)}%, var(--pg-wn) ${pct(o.success)}% ${pct(o.success + o.pending)}%, var(--pg-er) ${pct(o.success + o.pending)}% 100%)`,
                                 }}
                             >
@@ -289,7 +289,7 @@ export function LiveDashboard({
                                     <div>
                                         <div className="text-[21px] font-semibold tracking-[-.02em]">
                                             {o.rate === null
-                                                ? "—"
+                                                ? '—'
                                                 : `${o.rate}%`}
                                         </div>
                                         <div className="text-[11px] text-tx3">
@@ -301,9 +301,9 @@ export function LiveDashboard({
                             <div className="flex flex-1 flex-col gap-2 text-[13px]">
                                 {(
                                     [
-                                        ["success", "Success", o.success],
-                                        ["pending", "Pending", o.pending],
-                                        ["failed", "Failed", o.failed],
+                                        ['success', 'Success', o.success],
+                                        ['pending', 'Pending', o.pending],
+                                        ['failed', 'Failed', o.failed],
                                     ] as const
                                 ).map(([status, label, value]) => (
                                     <div
@@ -313,7 +313,7 @@ export function LiveDashboard({
                                         <span className="flex items-center gap-1.5">
                                             <span
                                                 className={cn(
-                                                    "grid size-[18px] place-items-center rounded text-[10px]",
+                                                    'grid size-[18px] place-items-center rounded text-[10px]',
                                                     TONE_CLASSES[
                                                         statusStyle(status).tone
                                                     ],
@@ -323,7 +323,7 @@ export function LiveDashboard({
                                             </span>
                                             {label}
                                         </span>
-                                        <b>{value.toLocaleString("en-IN")}</b>
+                                        <b>{value.toLocaleString('en-IN')}</b>
                                     </div>
                                 ))}
                             </div>
@@ -339,7 +339,7 @@ export function LiveDashboard({
                                 <div>Avg. ticket size</div>
                                 <div className="text-[15px] font-semibold text-tx">
                                     {o.avg_ticket === null
-                                        ? "—"
+                                        ? '—'
                                         : formatPaise(o.avg_ticket, 0)}
                                 </div>
                             </div>
@@ -365,7 +365,7 @@ export function LiveDashboard({
                                 <>
                                     <span
                                         className={cn(
-                                            "grid size-7 flex-none place-items-center rounded-md text-xs",
+                                            'grid size-7 flex-none place-items-center rounded-md text-xs',
                                             TONE_CLASSES[style.tone],
                                         )}
                                     >
@@ -412,8 +412,8 @@ export function LiveDashboard({
                             {metrics.table.title}
                         </span>
                         {/* Reports are admin-only since 2026-11-14. */}
-                        {portal === "admin" &&
-                            permissions.includes("reports.view") && (
+                        {portal === 'admin' &&
+                            permissions.includes('reports.view') && (
                                 <Link
                                     href={admin.reports.index().url}
                                     className="text-xs font-medium text-ac"
@@ -431,8 +431,8 @@ export function LiveDashboard({
                                             <th
                                                 key={column}
                                                 className={cn(
-                                                    "px-4 py-2 font-medium",
-                                                    index > 0 && "text-right",
+                                                    'px-4 py-2 font-medium',
+                                                    index > 0 && 'text-right',
                                                 )}
                                             >
                                                 {column}
@@ -464,9 +464,9 @@ export function LiveDashboard({
                                                 <td
                                                     key={index}
                                                     className={cn(
-                                                        "px-4 py-2.5",
+                                                        'px-4 py-2.5',
                                                         index > 0 &&
-                                                            "text-right whitespace-nowrap",
+                                                            'text-right whitespace-nowrap',
                                                     )}
                                                 >
                                                     {tableCell(row, index)}
@@ -516,8 +516,8 @@ export function PercentCell({
             <div className="h-1.5 w-20 overflow-hidden rounded-full bg-sf2">
                 <div
                     className={cn(
-                        "h-full rounded-full",
-                        good ? "bg-ok" : warn ? "bg-wn" : "bg-er",
+                        'h-full rounded-full',
+                        good ? 'bg-ok' : warn ? 'bg-wn' : 'bg-er',
                     )}
                     style={{ width: `${Math.min(value, 100)}%` }}
                 />

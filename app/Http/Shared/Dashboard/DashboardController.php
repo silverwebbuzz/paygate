@@ -18,8 +18,9 @@ use Inertia\Response;
 
 /**
  * The three portal dashboards, scoped to the viewer: on top the client's
- * familiar overview (total / successful / failed for pay-ins or payouts, with
- * charts; admins filter by partner and branch), then KPIs, pay-in vs payout,
+ * familiar overview (total / successful / failed / pending, a Pay-in section
+ * and below it a Pay-out section, client request 2026-12-04; charts; admins
+ * filter by partner and branch), then KPIs, pay-in vs payout,
  * outcome, needs attention and a table. The page refreshes `overview` and
  * `metrics` every 30 seconds.
  */
@@ -33,7 +34,6 @@ class DashboardController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $isAdmin = $actor->isType(UserType::Admin);
-        $direction = $request->query('direction') === 'payout' ? 'payout' : 'payin';
         // Admin filters: some partners and/or branches (empty = all).
         $ids = fn (string $key): array => $isAdmin
             ? array_values(array_filter((array) $request->query($key, []), fn ($id) => is_string($id) && Str::isUuid($id)))
@@ -54,12 +54,19 @@ class DashboardController extends Controller
                 $actor->branch_id !== null => Branch::query()->whereKey($actor->branch_id)->value('name'),
                 default => null,
             },
-            'filters' => ['direction' => $direction, 'partners' => $partnerIds, 'branches' => $branchIds],
+            'filters' => ['partners' => $partnerIds, 'branches' => $branchIds],
             'options' => $isAdmin ? [
                 'partners' => Partner::query()->orderBy('name')->get(['id', 'code', 'name']),
                 'branches' => Branch::query()->orderBy('name')->get(['id', 'code', 'name']),
             ] : null,
-            'overview' => fn () => $overview->for(Scope::of($actor), $period, $direction, $partnerIds, $branchIds),
+            // Pay-in, then Pay-out. A partner without pay-out (Admin turns it
+            // on per partner) gets the Pay-in section only.
+            'overview' => fn () => [
+                'payin' => $overview->for(Scope::of($actor), $period, 'payin', $partnerIds, $branchIds),
+                'payout' => $actor->partner_id !== null && ! Partner::query()->whereKey($actor->partner_id)->value('is_payout_enabled')
+                    ? null
+                    : $overview->for(Scope::of($actor), $period, 'payout', $partnerIds, $branchIds),
+            ],
             'metrics' => function () use ($metrics, $actor, $period) {
                 $figures = $metrics->for(Scope::of($actor), $period);
 

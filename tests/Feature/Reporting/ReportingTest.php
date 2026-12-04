@@ -98,7 +98,7 @@ class ReportingTest extends TestCase
     {
         $this->actingAs($this->admin)->get(route('admin.dashboard'))
             ->assertInertia(function ($page) {
-                $overview = $page->toArray()['props']['overview'];
+                $overview = $page->toArray()['props']['overview']['payin'];
 
                 $this->assertSame('payin', $overview['direction']);
                 $this->assertSame([
@@ -114,16 +114,25 @@ class ReportingTest extends TestCase
         // Another branch only: nothing. Payouts: nothing yet.
         $other = Branch::factory()->create();
         $this->actingAs($this->admin)->get(route('admin.dashboard', ['branches' => [$other->id]]))
-            ->assertInertia(fn ($page) => $page->where('overview.summary.total_count', 0)->where('filters.branches', [$other->id]));
+            ->assertInertia(fn ($page) => $page->where('overview.payin.summary.total_count', 0)->where('filters.branches', [$other->id]));
         $this->actingAs($this->admin)->get(route('admin.dashboard', ['partners' => [$this->partner->id], 'branches' => [$this->branch->id]]))
-            ->assertInertia(fn ($page) => $page->where('overview.summary.total_count', 4));
-        $this->actingAs($this->admin)->get(route('admin.dashboard', ['direction' => 'payout']))
-            ->assertInertia(fn ($page) => $page->where('overview.direction', 'payout')->where('overview.summary.total_count', 0));
+            ->assertInertia(fn ($page) => $page->where('overview.payin.summary.total_count', 4));
+        // Both sections at once, no tab: Pay-in, then Pay-out.
+        $this->actingAs($this->admin)->get(route('admin.dashboard'))
+            ->assertInertia(fn ($page) => $page->where('overview.payin.direction', 'payin')->where('overview.payout.direction', 'payout')->where('overview.payout.summary.total_count', 0));
 
         // Partners see their own figures; filters and the lists are admin only.
         $partnerUser = User::factory()->partner(SystemRoles::PARTNER_OWNER, $this->partner)->withTwoFactor()->create();
         $this->actingAs($partnerUser)->get(route('partner.dashboard', ['branches' => [$other->id]]))
-            ->assertInertia(fn ($page) => $page->where('overview.summary.total_count', 4)->where('filters.branches', [])->where('options', null));
+            ->assertInertia(fn ($page) => $page->where('overview.payin.summary.total_count', 4)->where('filters.branches', [])->where('options', null));
+
+        // A partner without pay-out sees the Pay-in section only.
+        $this->partner->forceFill(['is_payout_enabled' => false])->save();
+        $this->actingAs($partnerUser)->get(route('partner.dashboard'))
+            ->assertInertia(fn ($page) => $page->where('overview.payout', null)->where('overview.payin.summary.total_count', 4));
+        $this->partner->forceFill(['is_payout_enabled' => true])->save();
+        $this->actingAs($partnerUser)->get(route('partner.dashboard'))
+            ->assertInertia(fn ($page) => $page->where('overview.payout.direction', 'payout'));
     }
 
     /**
@@ -142,17 +151,17 @@ class ReportingTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.dashboard', ['range' => 'today']))
             ->assertInertia(fn ($page) => $page
-                ->where('overview.summary.total_count', 4) // created today
-                ->where('overview.summary.success_count', 3) // approved today
-                ->where('overview.summary.success_amount', 1750000)
-                ->where('overview.pending', ['count' => 1, 'amount' => 120000])
+                ->where('overview.payin.summary.total_count', 4) // created today
+                ->where('overview.payin.summary.success_count', 3) // approved today
+                ->where('overview.payin.summary.success_amount', 1750000)
+                ->where('overview.payin.pending', ['count' => 1, 'amount' => 120000])
                 ->where('metrics.outcome.success', 3)
                 ->where('metrics.outcome.pending', 1));
         $this->actingAs($this->admin)->get(route('admin.dashboard', ['range' => 'yesterday']))
             ->assertInertia(fn ($page) => $page
-                ->where('overview.summary.total_count', 1)
-                ->where('overview.summary.success_count', 0)
-                ->where('overview.pending.count', 1)); // pending is live, any day
+                ->where('overview.payin.summary.total_count', 1)
+                ->where('overview.payin.summary.success_count', 0)
+                ->where('overview.payin.pending.count', 1)); // pending is live, any day
 
         // Report: by default the 3 approved + 1 declined today (not the pending one).
         $this->actingAs($this->admin)->get(route('admin.reports.show', ['report' => 'payins', 'range' => 'today']))
