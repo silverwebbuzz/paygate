@@ -6,6 +6,7 @@ use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
+use App\Domain\Reconciliation\Actions\DeleteStatementEntry;
 use App\Domain\Reconciliation\Enums\CaseType;
 use App\Domain\Reconciliation\Models\ReconciliationCase;
 use App\Domain\Reconciliation\Models\StatementEntry;
@@ -65,6 +66,10 @@ class StatementPresenter
                 default => 'mismatch',
             },
             'case' => $case === null ? null : $this->caseSummary($case),
+            // Admin may delete a wrong Unsettled line (client request 2026-12-04).
+            'deletable' => $viewer->isType(UserType::Admin) && $viewer->can('reconciliation.resolve')
+                && in_array($entry->status, DeleteStatementEntry::DELETABLE, true)
+                && DeleteStatementEntry::deletable($entry),
         ];
     }
 

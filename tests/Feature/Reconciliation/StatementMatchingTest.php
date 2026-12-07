@@ -4,6 +4,7 @@ namespace Tests\Feature\Reconciliation;
 
 use App\Domain\Allocation\UsageCounters;
 use App\Domain\Branch\Models\Branch;
+use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Ledger\Ledger;
@@ -479,6 +480,51 @@ class StatementMatchingTest extends TestCase
 
         // Settled: nothing more to correct.
         $this->actingAs($this->admin)->post($url, [...$fix, 'amount' => '4000'])->assertSessionHasErrors('case');
+    }
+
+    /**
+     * Client request 2026-12-04: Admin deletes a wrong Unsettled line (typed
+     * or imported) with a reason. Never a linked line, never by a branch;
+     * the audit log keeps the whole line.
+     */
+    public function test_only_admin_deletes_a_wrong_unsettled_line_and_the_audit_log_keeps_it()
+    {
+        $payin = $this->submittedPayin(['amount' => 500000]);
+        $this->addLine()->assertSessionHasNoErrors(); // matches the deposit: linked
+        $this->addLine(['utr' => '00708423848', 'description' => 'False entry', 'credit' => '1'])->assertSessionHasNoErrors();
+        $linked = $this->line();
+        $wrong = $this->line('00708423848');
+        $this->assertSame($payin->id, $linked->transaction_id);
+        $this->assertNotNull($wrong->openCase()->first());
+
+        // The page offers Delete on the wrong line only, and to Admin only.
+        $this->actingAs($this->admin)->get(route('admin.statements.index', ['range' => 'today']))
+            ->assertInertia(fn ($page) => $page->where('items.data', fn ($rows) => collect($rows)->firstWhere('id', $wrong->id)['deletable'] === true
+                && collect($rows)->firstWhere('id', $linked->id)['deletable'] === false));
+        $this->actingAs($this->owner)->get(route('branch.statements.index', ['range' => 'today']))
+            ->assertInertia(fn ($page) => $page->where('items.data', fn ($rows) => collect($rows)->every(fn ($row) => $row['deletable'] === false)));
+
+        // Branches have no route; the admin portal refuses them and read-only admins.
+        $this->assertFalse(Route::has('branch.statements.destroy'));
+        $url = route('admin.statements.destroy', $wrong);
+        $this->actingAs($this->owner)->delete($url, ['reason' => 'x'])->assertForbidden();
+        $viewer = User::factory()->admin(SystemRoles::ADMIN_VIEWER)->withTwoFactor()->create();
+        $this->actingAs($viewer)->delete($url, ['reason' => 'x'])->assertForbidden();
+
+        // A reason is required; a linked line is never deleted.
+        $this->actingAs($this->admin)->delete($url, ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->actingAs($this->admin)->delete(route('admin.statements.destroy', $linked), ['reason' => 'x'])->assertSessionHasErrors('line');
+
+        $this->actingAs($this->admin)->delete($url, ['reason' => 'Branch typed a false line'])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('statement_entries', ['id' => $wrong->id]);
+        $this->assertDatabaseMissing('reconciliation_cases', ['statement_entry_id' => $wrong->id]);
+        $this->assertSame($payin->id, $linked->refresh()->transaction_id); // untouched
+        $log = AuditLog::query()->where(['action' => 'statement.line_deleted', 'subject_id' => $wrong->id])->sole();
+        $this->assertSame($this->admin->id, $log->actor_id);
+        $this->assertSame('Branch typed a false line', $log->new_values['reason']);
+        $this->assertSame(100, $log->old_values['amount']);
+        $this->assertSame('00708423848', $log->old_values['utr']);
     }
 
     /**

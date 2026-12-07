@@ -6,6 +6,7 @@ use App\Domain\Branch\Models\Branch;
 use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Platform\Models\ReasonCode;
+use App\Domain\Reconciliation\Actions\DeleteStatementEntry;
 use App\Domain\Reconciliation\Actions\RecordStatementEntry;
 use App\Domain\Reconciliation\Enums\CaseType;
 use App\Domain\Reconciliation\Models\StatementEntry;
@@ -140,6 +141,26 @@ class StatementController extends Controller
             };
 
         Inertia::flash('toast', ['type' => $entry->transaction_id === null ? 'warning' : 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    /**
+     * Admin deletes a wrong Unsettled line, typed or imported (client
+     * request 2026-12-04). Reason required; audited with the whole line.
+     */
+    public function destroy(Request $request, StatementEntry $entry, DeleteStatementEntry $delete): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        abort_unless($actor->isType(UserType::Admin) && $actor->can('reconciliation.resolve'), 403);
+
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $delete->handle($actor, $entry, $data['reason']);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Line deleted: :amount, UTR :utr. Kept in the audit log.', [
+            'amount' => '₹'.Money::toRupees($entry->amount),
+            'utr' => $entry->utr ?? '—',
+        ])]);
 
         return back();
     }

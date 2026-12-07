@@ -84,6 +84,8 @@ Route::controller(StatementController::class)->prefix('statements')->name('state
     Route::get('/', 'index')->name('index');
     Route::post('/', 'store')->name('store');
     Route::get('export', 'export')->name('export');
+    // Admin only: delete a wrong Unsettled line (client request 2026-12-04).
+    Route::delete('{entry}', 'destroy')->name('destroy');
 });
 Route::controller(StatementImportController::class)->prefix('statements/imports')->name('statement-imports.')->group(function () {
     Route::get('/', 'index')->name('index');

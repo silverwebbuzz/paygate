@@ -64,6 +64,8 @@ export type StatementLine = {
     linked: boolean;
     branch_match: 'matched' | 'mismatch' | 'none';
     case: CaseSummary | null;
+    /** Admin may delete this wrong Unsettled line (not linked, no resolved case). */
+    deletable?: boolean;
 };
 
 export const DISPLAY_LABELS: Record<StatementLine['display'], string> = {

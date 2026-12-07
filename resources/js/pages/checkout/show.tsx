@@ -191,7 +191,7 @@ export default function Checkout(props: Props) {
                             action={
                                 props.return_url
                                     ? {
-                                          label: `Back to ${partner.name}`,
+                                          label: 'Back to Merchant',
                                           href: props.return_url,
                                       }
                                     : undefined
@@ -212,7 +212,7 @@ export default function Checkout(props: Props) {
                             action={
                                 props.return_url
                                     ? {
-                                          label: `Back to ${partner.name}`,
+                                          label: 'Back to Merchant',
                                           href: props.return_url,
                                       }
                                     : undefined
@@ -240,7 +240,7 @@ export default function Checkout(props: Props) {
                             action={
                                 props.return_url
                                     ? {
-                                          label: `Return to ${partner.name}`,
+                                          label: 'Back to Merchant',
                                           href: props.return_url,
                                       }
                                     : undefined
@@ -260,7 +260,7 @@ export default function Checkout(props: Props) {
                             action={
                                 props.return_url
                                     ? {
-                                          label: `Return to ${partner.name}`,
+                                          label: 'Back to Merchant',
                                           href: props.return_url,
                                       }
                                     : undefined
@@ -290,7 +290,7 @@ export default function Checkout(props: Props) {
                             action={
                                 props.return_url
                                     ? {
-                                          label: `Back to ${partner.name}`,
+                                          label: 'Back to Merchant',
                                           href: props.return_url,
                                       }
                                     : undefined

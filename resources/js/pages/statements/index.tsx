@@ -138,7 +138,7 @@ const TABS: [string, string][] = [
 ];
 
 type Decision = null | {
-    kind: 'approve' | 'hold' | 'decline' | 'edit' | 'move';
+    kind: 'approve' | 'hold' | 'decline' | 'edit' | 'move' | 'delete';
     line: StatementLine;
 };
 
@@ -588,6 +588,16 @@ export default function Statements(props: Props) {
                             Edit
                         </PgButton>
                     )}
+                    {portal === 'admin' && line.deletable && (
+                        <PgButton
+                            className="h-7 px-2 text-xs text-er"
+                            onClick={() =>
+                                setDecision({ kind: 'delete', line })
+                            }
+                        >
+                            Delete
+                        </PgButton>
+                    )}
                     {portal !== 'branch' && canDecline(line) && (
                         <PgButton
                             className="h-7 px-2 text-xs text-er"
@@ -894,6 +904,46 @@ export default function Statements(props: Props) {
                             {
                                 preserveScroll: true,
                                 onFinish: () => setDecision(null),
+                            },
+                        )
+                    }
+                />
+            )}
+            {decision?.kind === 'delete' && (
+                <ConfirmDialog
+                    open
+                    onOpenChange={(next) => !next && setDecision(null)}
+                    title="Delete this bank line?"
+                    description={
+                        <>
+                            {decision.line.direction === 'credit' ? '+' : '−'}{' '}
+                            {formatPaise(decision.line.amount)} · UTR{' '}
+                            <b className="font-mono">
+                                {decision.line.utr ?? '—'}
+                            </b>{' '}
+                            · {decision.line.branch.name} ·{' '}
+                            {formatDate(decision.line.value_date)}. Use this for
+                            a wrong line only. It is not linked to any deposit
+                            or payout, so no approval, balance or settlement
+                            changes. It leaves Manual Entry and Unsettled UTR.
+                            The audit log keeps the whole line and your reason.
+                            This can’t be undone.
+                        </>
+                    }
+                    confirmLabel="Delete line"
+                    tone="danger"
+                    input={{
+                        label: 'Reason (kept in the audit log)',
+                        required: true,
+                    }}
+                    onConfirm={(reason) =>
+                        router.delete(
+                            adminStatements.destroy(decision.line.id).url,
+                            {
+                                data: { reason },
+                                preserveScroll: true,
+                                onFinish: () => setDecision(null),
+                                onSuccess: () => setOpenId(null),
                             },
                         )
                     }
