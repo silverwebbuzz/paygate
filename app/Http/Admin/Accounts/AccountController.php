@@ -7,6 +7,7 @@ use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\PaymentAccount\Actions\ChangeAccountStatus;
 use App\Domain\PaymentAccount\Actions\DeletePaymentAccount;
+use App\Domain\PaymentAccount\Actions\PauseAccount;
 use App\Domain\PaymentAccount\Actions\ReviewPaymentAccount;
 use App\Domain\PaymentAccount\Actions\SavePaymentAccount;
 use App\Domain\PaymentAccount\Actions\SetAccountVerification;
@@ -15,6 +16,7 @@ use App\Domain\PaymentAccount\Enums\AccountVerification;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Http\Controller;
 use App\Http\Shared\Accounts\AccountPresenter;
+use App\Http\Shared\Accounts\PauseInput;
 use App\Http\Shared\Accounts\PaymentAccountRequest;
 use App\Support\Crypto\BlindIndex;
 use Illuminate\Database\Eloquent\Builder;
@@ -185,6 +187,22 @@ class AccountController extends Controller
         $change->handle($actor, $account, AccountStatus::from($data['status']), $data['reason'] ?? null);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('“:label” is now :status.', ['label' => $account->label, 'status' => $data['status']])]);
+
+        return back();
+    }
+
+    /**
+     * Pause the account for a few minutes, add 10 minutes, or end the pause
+     * now (UX-73). See PauseAccount.
+     */
+    public function pause(Request $request, PaymentAccount $account, PauseAccount $pause): RedirectResponse
+    {
+        Gate::authorize('accounts.update');
+
+        /** @var User $actor */
+        $actor = $request->user();
+
+        PauseInput::apply($request, $actor, $account, $pause);
 
         return back();
     }

@@ -35,7 +35,8 @@ class ChangeAccountStatus
 
         DB::transaction(function () use ($actor, $account, $status, $reason) {
             $old = $account->status;
-            $account->forceFill(['status' => $status])->save();
+            // A switch on or off also ends a pause (UX-73).
+            $account->forceFill(['status' => $status, 'paused_until' => null])->save();
 
             AuditLog::record('payment_account.status_changed', $account, ['status' => $old->value], array_filter([
                 'status' => $status->value,

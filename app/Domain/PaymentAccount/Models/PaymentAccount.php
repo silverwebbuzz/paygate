@@ -46,6 +46,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $daily_amount_limit
  * @property int|null $daily_count_limit
  * @property int $max_open_sessions
+ * @property CarbonInterface|null $paused_until new customers skip the account until then (UX-73)
  * @property string|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -76,6 +77,7 @@ class PaymentAccount extends Model
             'max_open_sessions' => 'integer',
             'verified_at' => 'datetime',
             'last_allocated_at' => 'datetime',
+            'paused_until' => 'datetime',
         ];
     }
 
@@ -92,6 +94,15 @@ class PaymentAccount extends Model
     public function isDeleted(): bool
     {
         return $this->status === AccountStatus::Deleted;
+    }
+
+    /**
+     * Paused (UX-73): active, but new customers are not sent to it until
+     * paused_until. Manual Entry still lists it.
+     */
+    public function isPaused(): bool
+    {
+        return $this->paused_until !== null && $this->paused_until->isFuture();
     }
 
     /**

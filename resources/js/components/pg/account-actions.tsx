@@ -3,16 +3,20 @@ import { useState } from 'react';
 import type { AccountRow } from './account-form-dialog';
 import { PgButton } from './button';
 import { ConfirmDialog } from './confirm-dialog';
+import { PauseDialog } from './pause-dialog';
 
 export function AccountActions({
     account,
     statusUrl,
+    pauseUrl,
     deleteUrl,
     onEdit,
     hideStatus = false,
 }: {
     account: AccountRow;
     statusUrl: string;
+    /** Pause / Add 10 min / Resume now (UX-73). */
+    pauseUrl?: string;
     /** Admin only: soft-deletes the account. */
     deleteUrl?: string;
     onEdit: () => void;
@@ -20,6 +24,16 @@ export function AccountActions({
 }) {
     const [confirm, setConfirm] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [pausing, setPausing] = useState(false);
+    const paused = account.paused_until !== null;
+
+    const pause = (action: 'pause' | 'extend' | 'resume', minutes?: number) =>
+        pauseUrl &&
+        router.put(
+            pauseUrl,
+            { action, minutes: minutes ?? null },
+            { preserveScroll: true, onFinish: () => setPausing(false) },
+        );
 
     const change = (status: string, reason?: string) =>
         router.put(
@@ -34,6 +48,40 @@ export function AccountActions({
                 <PgButton className="h-7 text-xs" onClick={onEdit}>
                     Edit
                 </PgButton>
+            )}
+            {pauseUrl && account.can.pause && !paused && (
+                <PgButton
+                    className="h-7 border-wn/40 text-xs text-wn"
+                    title="Stop new customers for a few minutes. Manual Entry still works."
+                    onClick={() => setPausing(true)}
+                >
+                    Pause
+                </PgButton>
+            )}
+            {pauseUrl && account.can.pause && paused && (
+                <>
+                    <PgButton
+                        className="h-7 text-xs"
+                        variant="primary"
+                        onClick={() => pause('resume')}
+                    >
+                        Resume now
+                    </PgButton>
+                    <PgButton
+                        className="h-7 text-xs"
+                        onClick={() => pause('extend')}
+                    >
+                        Add 10 min
+                    </PgButton>
+                </>
+            )}
+            {pauseUrl && (
+                <PauseDialog
+                    open={pausing}
+                    label={account.label}
+                    onOpenChange={setPausing}
+                    onConfirm={(minutes) => pause('pause', minutes)}
+                />
             )}
             {!hideStatus && account.can.switch_to.includes('active') && (
                 <PgButton

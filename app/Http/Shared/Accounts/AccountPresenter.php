@@ -53,6 +53,8 @@ class AccountPresenter
             'used_today' => $usage[$account->id] ?? ['amount' => 0, 'count' => 0],
             'verification' => $account->verification->value,
             'status' => $account->status->value,
+            // Only while the pause lasts (UX-73).
+            'paused_until' => $account->isPaused() ? $account->paused_until?->toIso8601String() : null,
             'rejected_reason' => $account->rejected_reason,
             'verified_at' => $account->verified_at?->toIso8601String(),
             'created_at' => $account->created_at?->toIso8601String(),
@@ -61,12 +63,14 @@ class AccountPresenter
                 'verify' => false,
                 'set_verification' => false,
                 'switch_to' => [],
+                'pause' => false,
                 'delete' => false,
             ] : [
                 'update' => $actor->can('accounts.update'),
                 'verify' => $actor->can('accounts.verify') && $account->verification === AccountVerification::Pending,
                 'set_verification' => $actor->can('accounts.verify'),
                 'switch_to' => $actor->can('accounts.update') ? $this->switchTo($account) : [],
+                'pause' => $actor->can('accounts.update') && $account->status === AccountStatus::Active,
                 // Only Admin deletes accounts.
                 'delete' => $actor->isType(UserType::Admin) && $actor->can('accounts.update'),
             ],

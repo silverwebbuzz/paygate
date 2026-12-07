@@ -5,12 +5,14 @@ namespace App\Http\Branch\Accounts;
 use App\Domain\Branch\Models\Branch;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\PaymentAccount\Actions\ChangeAccountStatus;
+use App\Domain\PaymentAccount\Actions\PauseAccount;
 use App\Domain\PaymentAccount\Actions\SavePaymentAccount;
 use App\Domain\PaymentAccount\Enums\AccountStatus;
 use App\Domain\PaymentAccount\Enums\AccountVerification;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Http\Controller;
 use App\Http\Shared\Accounts\AccountPresenter;
+use App\Http\Shared\Accounts\PauseInput;
 use App\Http\Shared\Accounts\PaymentAccountRequest;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
@@ -86,6 +88,22 @@ class AccountController extends Controller
         $message = __('“:label” is now :status.', ['label' => $account->label, 'status' => $status->value]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    /**
+     * Pause the account for a few minutes, add 10 minutes, or end the pause
+     * now (UX-73). See PauseAccount.
+     */
+    public function pause(Request $request, PaymentAccount $account, PauseAccount $pause): RedirectResponse
+    {
+        Gate::authorize('accounts.update');
+
+        $actor = $this->actor($request);
+        $this->ensureOwn($actor, $account);
+
+        PauseInput::apply($request, $actor, $account, $pause);
 
         return back();
     }

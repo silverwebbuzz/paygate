@@ -614,7 +614,7 @@ export const GUIDE: GuideSection[] = [
                 title: 'Payments › Deposit › Manual Entry',
                 node: <StatementMock />,
                 marks: [
-                    'Type one bank line: bank account, date, UTR and credit amount → **Add line**. For many lines use **Import statement** (bank file). Only **active** bank / UPI accounts are offered: a switched-off or deleted account takes no new lines (switch it on, add the line, switch it off again).',
+                    'Type one bank line: bank account, date, UTR and credit amount → **Add line**. For many lines use **Import statement** (bank file). Only **active** bank / UPI accounts are offered: a switched-off or deleted account takes no new lines (switch it on, add the line, switch it off again). Too many payments on one account at once? Use **Pause** instead of switching it off: a paused account still shows here.',
                     '**Unsettled** = the line did not match cleanly. Move the mouse over it to see why.',
                     'Admin: **Match** opens the line’s case, where you link it to the right deposit (next section).',
                     'Branch login: **Amount mismatch** → only **Decline** (Admin: **Decline** or **Edit** the line if it was typed wrong). After a decline the line shows **Deposit declined** under Amount mismatch. **Wrong bank account** → **Match** only changes the line’s bank account. **Wrong branch** → only Admin can move the deposit (the line shows “Admin will move it”). Any other unsettled line shows **Details**.',
@@ -1097,7 +1097,7 @@ export const GUIDE: GuideSection[] = [
                     ],
                     [
                         'Bank & UPI Accounts',
-                        'All branch accounts. Verify new accounts, set limits, switch on/off, see the account log. The branch filter takes **several branches** at once (tick them; none = all), also in the Account log.',
+                        'All branch accounts. Verify new accounts, set limits, switch on/off, **Pause** for a few minutes, see the account log. The branch filter takes **several branches** at once (tick them; none = all), also in the Account log.',
                     ],
                     [
                         'Network › Partners',
@@ -1189,7 +1189,7 @@ export const GUIDE: GuideSection[] = [
                     ['Dashboard', 'Its own figures', '`/branch`'],
                     [
                         'Bank & UPI Accounts',
-                        'Add its accounts (Admin verifies them), see limits and the account log',
+                        'Add its accounts (Admin verifies them), see limits and the account log, switch on/off, **Pause** an account for a few minutes',
                         '`/branch/accounts`',
                     ],
                     [
@@ -1718,6 +1718,10 @@ export const GUIDE: GuideSection[] = [
                     [
                         '“A bank account is missing in Manual Entry.”',
                         'Only active accounts are offered. Switch the account on under Bank & UPI Accounts (or ask Admin), add the line, then switch it off again if needed.',
+                    ],
+                    [
+                        '“One account gets too many payments at once. How do we stop it for a while?”',
+                        'Bank & UPI Accounts › **Pause** on that account. Choose 5, 10, 15 or 30 minutes. New customers are not sent to it, but it stays active, so it still shows in Manual Entry. Payments already shown to customers still work. The orange tag shows the time left. **Add 10 min** gives more time (at most 60 minutes from now), **Resume now** ends it early, and it starts again by itself when the time ends. Every pause is kept in the audit log. For a longer break, switch the account off.',
                     ],
                     [
                         '“Partner did not get the webhook.”',

@@ -57,6 +57,8 @@ class AccountController extends Controller
                 'used_today' => ['amount' => 0, 'count' => 0],
                 'verification' => $account->verification->value,
                 'status' => $account->status->value,
+                // Partners see the Paused tag too, but can't pause (UX-73).
+                'paused_until' => $account->isPaused() ? $account->paused_until?->toIso8601String() : null,
                 'rejected_reason' => $account->rejected_reason,
                 'verified_at' => $account->verified_at?->toIso8601String(),
                 'created_at' => $account->created_at?->toIso8601String(),
@@ -65,6 +67,8 @@ class AccountController extends Controller
                     'verify' => false,
                     'set_verification' => false,
                     'switch_to' => [],
+                    'pause' => false,
+                    'delete' => false,
                 ],
             ])->values(),
         ]);

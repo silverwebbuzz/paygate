@@ -221,6 +221,8 @@ class AllocateAccount
             ->where('b.status', 'active')
             ->where('b.is_deposit_enabled', true)
             ->where('a.status', 'active')
+            // Paused by the branch or Admin (UX-73): skipped until the time ends.
+            ->where(fn ($query) => $query->whereNull('a.paused_until')->orWhere('a.paused_until', '<=', now()))
             ->whereRaw($methodCondition)
             ->whereRaw('? BETWEEN COALESCE(a.min_amount, 0) AND COALESCE(a.max_amount, ?)', [$payin->amount, $payin->amount])
             ->whereRaw('? BETWEEN COALESCE(b.deposit_min_amount, 0) AND COALESCE(b.deposit_max_amount, ?)', [$payin->amount, $payin->amount])

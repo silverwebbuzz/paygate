@@ -222,6 +222,7 @@ Route::controller(AccountController::class)->prefix('accounts')->name('accounts.
     Route::post('{account}/reject', 'reject')->name('reject');
     Route::put('{account}/verification', 'verification')->name('verification');
     Route::put('{account}/status', 'status')->name('status');
+    Route::put('{account}/pause', 'pause')->name('pause');
     Route::delete('{account}', 'destroy')->name('destroy');
 });
 

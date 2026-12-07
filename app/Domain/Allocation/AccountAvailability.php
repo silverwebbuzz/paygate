@@ -7,6 +7,7 @@ use App\Domain\Commission\Enums\Direction;
 use App\Domain\Partner\Models\Partner;
 use App\Support\Money;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -67,7 +68,7 @@ class AccountAvailability
             ->orderByRaw('a.last_allocated_at NULLS FIRST')
             ->orderBy('a.id')
             ->select([
-                'a.id', 'a.label', 'a.status', 'a.is_bank_enabled', 'a.is_upi_enabled', 'a.is_qr_enabled',
+                'a.id', 'a.label', 'a.status', 'a.paused_until', 'a.is_bank_enabled', 'a.is_upi_enabled', 'a.is_qr_enabled',
                 'a.min_amount', 'a.max_amount', 'a.daily_amount_limit', 'a.daily_count_limit', 'a.max_open_sessions',
                 'b.id as branch_id', 'b.code as branch_code', 'b.status as branch_status', 'b.is_deposit_enabled as branch_deposits',
                 'b.deposit_min_amount', 'b.deposit_max_amount', 'b.deposit_limit_type', 'b.deposit_daily_limit', 'b.deposit_topup_balance',
@@ -145,6 +146,10 @@ class AccountAvailability
 
         if ($row->status !== 'active') {
             $blockers[] = "account is {$row->status}";
+        }
+
+        if ($row->paused_until !== null && Carbon::parse($row->paused_until)->isFuture()) {
+            $blockers[] = 'account is paused until '.Carbon::parse($row->paused_until)->timezone((string) config('app.business_timezone'))->format('H:i');
         }
 
         if ($methods === []) {

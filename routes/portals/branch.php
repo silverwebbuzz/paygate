@@ -105,6 +105,7 @@ Route::controller(AccountController::class)->prefix('accounts')->name('accounts.
     Route::post('/', 'store')->name('store');
     Route::put('{account}', 'update')->name('update');
     Route::put('{account}/status', 'status')->name('status');
+    Route::put('{account}/pause', 'pause')->name('pause');
 });
 
 // Users (shared controller; UserPolicy limits partner/branch owners to their own organisation).

@@ -9,6 +9,7 @@ import { PgButton } from '@/components/pg/button';
 import { Panel } from '@/components/pg/data-table';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
+import { PauseHelp } from '@/components/pg/pause-dialog';
 import accountsRoutes from '@/routes/branch/accounts';
 
 type Props = {
@@ -107,6 +108,8 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
                 />
             </FigureGrid>
 
+            <PauseHelp />
+
             <Panel className="overflow-hidden">
                 <AccountTable
                     accounts={accounts}
@@ -120,6 +123,7 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
                                 statusUrl={
                                     accountsRoutes.status(account.id).url
                                 }
+                                pauseUrl={accountsRoutes.pause(account.id).url}
                                 onEdit={() => setEditing(account)}
                             />
                             <Link

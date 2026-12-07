@@ -15,6 +15,7 @@ import { FormDialog } from '@/components/pg/form-dialog';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { MultiSelect } from '@/components/pg/multi-select';
 import { PageHeader } from '@/components/pg/page-header';
+import { PauseHelp } from '@/components/pg/pause-dialog';
 import { formatLimit } from '@/lib/money';
 import accountsRoutes from '@/routes/admin/accounts';
 
@@ -144,6 +145,8 @@ export default function AdminAccounts({
                 />
             </FigureGrid>
 
+            {!deleted && <PauseHelp />}
+
             <Panel className="overflow-hidden">
                 <div className="flex items-center border-b border-ln2">
                     <ViewTabs
@@ -240,6 +243,7 @@ export default function AdminAccounts({
                                 statusUrl={
                                     accountsRoutes.status(account.id).url
                                 }
+                                pauseUrl={accountsRoutes.pause(account.id).url}
                                 deleteUrl={
                                     accountsRoutes.destroy(account.id).url
                                 }

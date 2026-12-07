@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatLimit, formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -378,58 +379,108 @@ function StatusCell({
     account: AccountRow;
     onActive?: (account: AccountRow, active: boolean) => void;
 }) {
+    return (
+        <div className="flex flex-col items-start gap-1">
+            {onActive && account.can.update ? (
+                <StatusSwitch account={account} onActive={onActive} />
+            ) : (
+                <>
+                    <StatusBadge status={account.status} />
+                    {account.verification === 'unverified' &&
+                        account.rejected_reason && (
+                            <div className="max-w-[180px] text-[11px] text-er">
+                                {account.rejected_reason}
+                            </div>
+                        )}
+                </>
+            )}
+            <PausedTag until={account.paused_until} />
+        </div>
+    );
+}
+
+function StatusSwitch({
+    account,
+    onActive,
+}: {
+    account: AccountRow;
+    onActive: (account: AccountRow, active: boolean) => void;
+}) {
     const active = account.status === 'active';
+    const locked = !active && account.verification !== 'verified';
 
-    if (onActive && account.can.update) {
-        const locked = !active && account.verification !== 'verified';
-
-        return (
-            <button
-                type="button"
-                role="switch"
-                aria-checked={active}
-                aria-label={`${account.label} is ${active ? 'active' : 'inactive'}`}
-                disabled={locked}
-                title={
-                    locked
-                        ? 'Verify the account before making it active.'
-                        : undefined
-                }
-                onClick={() => onActive(account, !active)}
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={active}
+            aria-label={`${account.label} is ${active ? 'active' : 'inactive'}`}
+            disabled={locked}
+            title={
+                locked
+                    ? 'Verify the account before making it active.'
+                    : undefined
+            }
+            onClick={() => onActive(account, !active)}
+            className={cn(
+                'inline-flex items-center gap-2 text-xs font-medium',
+                locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+            )}
+        >
+            <span
                 className={cn(
-                    'inline-flex items-center gap-2 text-xs font-medium',
-                    locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+                    'relative h-5 w-9 flex-none rounded-full transition-colors',
+                    active ? 'bg-ac' : 'bg-ln',
                 )}
             >
                 <span
                     className={cn(
-                        'relative h-5 w-9 flex-none rounded-full transition-colors',
-                        active ? 'bg-ac' : 'bg-ln',
+                        'absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]',
+                        active ? 'left-[18px]' : 'left-0.5',
                     )}
-                >
-                    <span
-                        className={cn(
-                            'absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]',
-                            active ? 'left-[18px]' : 'left-0.5',
-                        )}
-                    />
-                </span>
-                {active ? 'Active' : <span className="text-er">Inactive</span>}
-            </button>
-        );
+                />
+            </span>
+            {active ? 'Active' : <span className="text-er">Inactive</span>}
+        </button>
+    );
+}
+
+/**
+ * Orange "Paused – 7:42 left" tag (UX-73). Counts down every second and
+ * disappears when the pause ends (the account then takes customers again).
+ */
+export function PausedTag({ until }: { until: string | null }) {
+    const left = useSecondsLeft(until);
+
+    if (left <= 0) {
+        return null;
     }
 
+    const minutes = Math.floor(left / 60);
+    const seconds = String(left % 60).padStart(2, '0');
+
     return (
-        <div className="flex flex-col items-start gap-1">
-            <StatusBadge status={account.status} />
-            {account.verification === 'unverified' &&
-                account.rejected_reason && (
-                    <div className="max-w-[180px] text-[11px] text-er">
-                        {account.rejected_reason}
-                    </div>
-                )}
-        </div>
+        <span
+            className="inline-block rounded-[5px] bg-wnb px-1.5 py-px text-[11px] font-semibold whitespace-nowrap text-wn"
+            title="Customers are not sent to this account until the time ends. Manual Entry still works."
+        >
+            Paused – {minutes}:{seconds} left
+        </span>
     );
+}
+
+function useSecondsLeft(until: string | null): number {
+    const end = until ? new Date(until).getTime() : 0;
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        if (!end) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+
+        return () => clearInterval(timer);
+    }, [end]);
+
+    return end ? Math.max(0, Math.ceil((end - now) / 1000)) : 0;
 }
 
 function Verification({

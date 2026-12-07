@@ -30,6 +30,8 @@ export type AccountRow = {
     used_today: { amount: number; count: number };
     verification: 'pending' | 'verified' | 'unverified';
     status: string;
+    /** Set only while the account is paused (UX-73). */
+    paused_until: string | null;
     rejected_reason: string | null;
     verified_at: string | null;
     created_at: string | null;
@@ -38,6 +40,8 @@ export type AccountRow = {
         verify: boolean;
         set_verification: boolean;
         switch_to: string[];
+        /** Pause / Add 10 min / Resume now (active accounts). */
+        pause: boolean;
         /** Admin only; the account moves to the Deleted tab. */
         delete: boolean;
     };
