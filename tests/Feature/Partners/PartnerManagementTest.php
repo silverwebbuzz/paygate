@@ -354,10 +354,10 @@ class PartnerManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.partners.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('partners.data.0.limits.deposit_min_amount', '100.00')
-                ->where('partners.data.0.limits.deposit_max_amount', '50000.00')
+                ->where('partners.data.0.limits.deposit_min_amount', '100')
+                ->where('partners.data.0.limits.deposit_max_amount', '50000')
                 ->where('partners.data.0.limits.deposit_daily_limit', '-1')
-                ->where('partners.data.0.limits.withdrawal_min_amount', '100.00')
+                ->where('partners.data.0.limits.withdrawal_min_amount', '100')
                 ->where('partners.data.0.limits.withdrawal_daily_limit', '-1'));
 
         $limits = [
@@ -399,7 +399,7 @@ class PartnerManagementTest extends TestCase
                 ->where('logs.data', function ($rows) {
                     $changes = collect($rows)->flatMap(fn ($row) => $row['changes']);
 
-                    return $changes->contains(fn ($change) => $change['field'] === 'Deposit minimum' && $change['before'] === '₹100.00' && $change['now'] === '₹200.00');
+                    return $changes->contains(fn ($change) => $change['field'] === 'Deposit minimum' && $change['before'] === '₹100' && $change['now'] === '₹200');
                 }));
 
         $this->actingAs($this->admin(SystemRoles::ADMIN_OPS))

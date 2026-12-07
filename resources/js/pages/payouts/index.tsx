@@ -23,7 +23,7 @@ import { TxnFilters } from '@/components/pg/txn-filters';
 import type { TxnFilterValues } from '@/components/pg/txn-filters';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { formatDateTime, formatRelative } from '@/lib/dates';
-import { formatPaise } from '@/lib/money';
+import { formatPaise, rupeesInput } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
 import { cn } from '@/lib/utils';
 import adminPayouts from '@/routes/admin/payouts';
@@ -364,9 +364,7 @@ export default function Payouts(props: Props) {
                                     <CopyLine
                                         label="Amount"
                                         value={formatPaise(payout.amount)}
-                                        copyValue={(
-                                            payout.amount / 100
-                                        ).toFixed(2)}
+                                        copyValue={rupeesInput(payout.amount)}
                                     />
                                 </div>
                             ) : (
@@ -576,7 +574,7 @@ function CompleteDialog({
         proof: File | null;
         note: string;
     }>({
-        amount: (left / 100).toFixed(2).replace(/\.00$/, ''),
+        amount: rupeesInput(left),
         bank_utr: '',
         paid_at: nowIndia(),
         proof: null,

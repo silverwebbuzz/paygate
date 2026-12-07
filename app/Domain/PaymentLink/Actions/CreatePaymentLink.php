@@ -9,6 +9,7 @@ use App\Domain\PartnerApi\Exceptions\ApiException;
 use App\Domain\PaymentLink\Models\PaymentLink;
 use App\Domain\Payout\Actions\CreatePayout;
 use App\Domain\Transaction\Actions\CreatePayin;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -103,7 +104,7 @@ class CreatePaymentLink
     public static function message(ApiException $exception): string
     {
         $details = $exception->details;
-        $rupees = fn (mixed $paise) => is_int($paise) ? '₹'.number_format($paise / 100, 2) : null;
+        $rupees = fn (mixed $paise) => is_int($paise) ? '₹'.Money::format($paise) : null;
 
         return match ($exception->errorCode) {
             'payin_disabled' => __('Deposits are not enabled for your account. Contact the admin.'),

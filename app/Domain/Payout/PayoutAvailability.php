@@ -7,6 +7,7 @@ use App\Domain\Commission\CommissionCalculator;
 use App\Domain\Commission\Enums\Direction;
 use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
+use App\Support\Money;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -182,6 +183,6 @@ class PayoutAvailability
 
     private function rupees(int $paise): string
     {
-        return '₹'.number_format($paise / 100, 2);
+        return '₹'.Money::format($paise);
     }
 }

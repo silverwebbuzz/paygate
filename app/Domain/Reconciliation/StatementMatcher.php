@@ -12,6 +12,7 @@ use App\Domain\Reconciliation\Models\ReconciliationCase;
 use App\Domain\Reconciliation\Models\StatementEntry;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Models\TransactionEvent;
+use App\Support\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -110,8 +111,8 @@ class StatementMatcher
             ->get()
             ->each(fn (ReconciliationCase $case) => $case->forceFill(['notes' => __(':reference (₹:txn) was declined: the bank shows ₹:bank. Waiting for the customer to submit UTR :utr on a deposit of ₹:bank.', [
                 'reference' => $payin->reference,
-                'txn' => number_format($payin->amount / 100, 2),
-                'bank' => number_format((int) $case->entry?->amount / 100, 2),
+                'txn' => Money::format($payin->amount),
+                'bank' => Money::format((int) $case->entry?->amount),
                 'utr' => $case->entry?->utr_normalized,
             ])])->save());
     }
@@ -522,7 +523,7 @@ class StatementMatcher
         app(AlertDispatcher::class)->utrConflict((string) $entry->utr_normalized, __('A bank line of :branch · :account (₹:amount) has a UTR already recorded. :note', [
             'branch' => $entry->branch->name ?? '—',
             'account' => $entry->paymentAccount->label ?? '—',
-            'amount' => number_format($entry->amount / 100, 2),
+            'amount' => Money::format($entry->amount),
             'note' => $note,
         ]), case: $entry->openCase()->first());
     }
@@ -543,9 +544,9 @@ class StatementMatcher
     private function amountNote(StatementEntry $entry, Transaction $txn, ?int $partAmount = null): string
     {
         return __($partAmount === null ? 'The bank shows ₹:bank; :reference is for ₹:txn.' : 'The bank shows ₹:bank; this transfer of :reference was recorded as ₹:txn.', [
-            'bank' => number_format($entry->amount / 100, 2),
+            'bank' => Money::format($entry->amount),
             'reference' => $txn->reference,
-            'txn' => number_format(($partAmount ?? $txn->amount) / 100, 2),
+            'txn' => Money::format(($partAmount ?? $txn->amount)),
         ]);
     }
 }

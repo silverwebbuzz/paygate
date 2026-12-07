@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { formatDateTime } from '@/lib/dates';
-import { formatPaise } from '@/lib/money';
+import { formatPaise, rupeesInput } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import checkout from '@/routes/pay/checkout';
 import { cleanUtr } from '@/lib/utr';
@@ -717,7 +717,7 @@ function PayView({
                                 <CopyRow
                                     label="Amount"
                                     value={formatPaise(payin.amount)}
-                                    copyValue={(payin.amount / 100).toFixed(2)}
+                                    copyValue={rupeesInput(payin.amount)}
                                 />
                             </div>
                             <Note>

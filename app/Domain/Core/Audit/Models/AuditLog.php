@@ -233,9 +233,7 @@ class AuditLog extends Model
         }
 
         if (in_array($key, self::MONEY_FIELDS, true) && is_numeric($value)) {
-            $rupees = Money::toRupees((int) $value);
-
-            return '₹'.number_format((float) $rupees, 2);
+            return '₹'.Money::format((int) $value);
         }
 
         if ($key === 'rate_percent') {

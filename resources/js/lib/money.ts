@@ -10,25 +10,37 @@ export function formatPaise(
         return '—';
     }
 
+    // Paise show only when there are some: ₹2,000 but ₹2,000.50
+    // (client request 2026-12-07).
+    const whole = Math.round(paise) % 100 === 0;
+
     return (
         '₹' +
         (paise / 100).toLocaleString('en-IN', {
-            minimumFractionDigits: decimals,
+            minimumFractionDigits: whole ? 0 : decimals,
             maximumFractionDigits: decimals,
         })
     );
 }
 
 /**
- * Reports (client request 2026-11-29): no ₹ sign and no thousands commas,
- * just rupees with two decimals: 12345632 paise → "123456.32".
+ * Reports (client request 2026-11-29): no ₹ sign and no thousands commas:
+ * 12345632 paise → "123456.32", 200000 → "2000".
  */
 export function plainRupees(paise: number | null | undefined): string {
     if (paise === null || paise === undefined) {
         return '—';
     }
 
-    return (paise / 100).toFixed(2);
+    return rupeesInput(paise);
+}
+
+/**
+ * Rupees for a form field: 200000 paise → "2000", 200050 → "2000.50".
+ * Paise show only when there are some (client request 2026-12-07).
+ */
+export function rupeesInput(paise: number): string {
+    return (paise / 100).toFixed(2).replace(/\.00$/, '');
 }
 
 /** Limits: null means unlimited (an empty limit field on input). */

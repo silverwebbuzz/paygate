@@ -148,7 +148,7 @@ class SettlementController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':reference: ₹:amount recorded as settled.', [
             'reference' => $settlement->reference,
-            'amount' => number_format(array_sum($amounts) / 100, 2),
+            'amount' => Money::format(array_sum($amounts)),
         ])]);
 
         return back();

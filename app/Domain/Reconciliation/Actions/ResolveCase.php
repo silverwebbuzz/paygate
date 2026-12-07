@@ -16,6 +16,7 @@ use App\Domain\Transaction\Actions\DecidePayin;
 use App\Domain\Transaction\Actions\MovePayin;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Utr;
+use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -245,8 +246,8 @@ class ResolveCase
                 'name' => $actor->name,
                 'old_utr' => $old['utr'] ?? '—',
                 'utr' => $normalised ?? '—',
-                'old_amount' => number_format($old['amount'] / 100, 2),
-                'amount' => number_format($amount / 100, 2),
+                'old_amount' => Money::format($old['amount']),
+                'amount' => Money::format($amount),
                 'note' => $note,
             ]))])->save();
 
@@ -339,7 +340,7 @@ class ResolveCase
             ->first();
 
         return $part ?? throw ValidationException::withMessages(['transaction' => PayoutPayment::query()->where('transaction_id', $payout->id)->exists()
-            ? __(':reference has no recorded transfer of ₹:amount without a bank line. Only exact amounts can be linked.', ['reference' => $payout->reference, 'amount' => number_format($entry->amount / 100, 2)])
+            ? __(':reference has no recorded transfer of ₹:amount without a bank line. Only exact amounts can be linked.', ['reference' => $payout->reference, 'amount' => Money::format($entry->amount)])
             : __('Only a paid payout can be linked: record the transfer on :reference first.', ['reference' => $payout->reference])]);
     }
 
@@ -364,9 +365,9 @@ class ResolveCase
             $exactAmount && $txn->isPayin() && $txn->amount !== $entry->amount => __(in_array($txn->status, ['payment_submitted', 'payment_detected', 'under_review'], true)
                 ? 'The amounts differ (bank ₹:bank, :reference ₹:txn). A different amount can’t be approved: decline :reference from the statement line (this line then waits for a deposit of the amount the bank shows). If the bank line was typed wrong, Admin corrects it.'
                 : 'The amounts differ (bank ₹:bank, :reference ₹:txn). A different amount can’t be approved. If the bank line was typed wrong, Admin corrects it.', [
-                    'bank' => number_format($entry->amount / 100, 2),
+                    'bank' => Money::format($entry->amount),
                     'reference' => $txn->reference,
-                    'txn' => number_format($txn->amount / 100, 2),
+                    'txn' => Money::format($txn->amount),
                 ]),
             $txn->isPayin() && StatementEntry::query()->where('transaction_id', $txn->id)->whereKeyNot($entry->id)->exists() => __(':reference is already linked to another bank line.', ['reference' => $txn->reference]),
             default => null,

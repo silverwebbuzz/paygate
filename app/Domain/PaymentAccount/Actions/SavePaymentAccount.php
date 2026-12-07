@@ -10,6 +10,7 @@ use App\Domain\PaymentAccount\Enums\AccountStatus;
 use App\Domain\PaymentAccount\Enums\AccountVerification;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Support\Crypto\BlindIndex;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -168,11 +169,11 @@ class SavePaymentAccount
         }
 
         if ($branch->deposit_min_amount !== null && $account->min_amount !== null && $account->min_amount < $branch->deposit_min_amount) {
-            throw ValidationException::withMessages(['min_amount' => __('Below the branch minimum of ₹:amount.', ['amount' => number_format($branch->deposit_min_amount / 100, 2)])]);
+            throw ValidationException::withMessages(['min_amount' => __('Below the branch minimum of ₹:amount.', ['amount' => Money::format($branch->deposit_min_amount)])]);
         }
 
         if ($branch->deposit_max_amount !== null && $account->max_amount !== null && $account->max_amount > $branch->deposit_max_amount) {
-            throw ValidationException::withMessages(['max_amount' => __('Above the branch maximum of ₹:amount.', ['amount' => number_format($branch->deposit_max_amount / 100, 2)])]);
+            throw ValidationException::withMessages(['max_amount' => __('Above the branch maximum of ₹:amount.', ['amount' => Money::format($branch->deposit_max_amount)])]);
         }
     }
 

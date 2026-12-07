@@ -21,6 +21,7 @@ use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Models\TransactionEvent;
 use App\Domain\Transaction\Utr;
 use App\Domain\Webhook\Actions\QueueWebhook;
+use App\Support\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -94,7 +95,7 @@ class ProcessPayout
                 $remaining = $locked->amount - self::paidSoFar($locked);
 
                 if ($amount <= 0 || $amount > $remaining) {
-                    throw ValidationException::withMessages(['amount' => __('Enter an amount up to what is left to pay (₹:left).', ['left' => number_format($remaining / 100, 2)])]);
+                    throw ValidationException::withMessages(['amount' => __('Enter an amount up to what is left to pay (₹:left).', ['left' => Money::format($remaining)])]);
                 }
 
                 Utr::ensureFree($utr, null);
@@ -291,7 +292,7 @@ class ProcessPayout
         $paid = self::paidSoFar($payout);
 
         if ($paid > 0) {
-            throw ValidationException::withMessages(['status' => __('₹:paid of this payout is already paid, so :consequence.', ['paid' => number_format($paid / 100, 2), 'consequence' => $consequence])]);
+            throw ValidationException::withMessages(['status' => __('₹:paid of this payout is already paid, so :consequence.', ['paid' => Money::format($paid), 'consequence' => $consequence])]);
         }
     }
 

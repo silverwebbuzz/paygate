@@ -39,10 +39,30 @@ final class Money
     }
 
     /**
-     * 150050 → "1500.50" (plain, for form fields).
+     * 150050 → "1500.50", 150000 → "1500" (plain, for form fields). The
+     * paise show only when there are some (client request 2026-12-07).
      */
     public static function toRupees(?int $paise): ?string
     {
-        return $paise === null ? null : intdiv($paise, 100).'.'.str_pad((string) ($paise % 100), 2, '0', STR_PAD_LEFT);
+        if ($paise === null) {
+            return null;
+        }
+
+        $sign = $paise < 0 ? '-' : '';
+        $paise = abs($paise);
+        $whole = (string) intdiv($paise, 100);
+
+        return $paise % 100 === 0 ? $sign.$whole : $sign.$whole.'.'.str_pad((string) ($paise % 100), 2, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * For people to read: 150000 → "1,500", 150050 → "1,500.50" (no ₹ sign).
+     * The paise show only when there are some (client request 2026-12-07).
+     */
+    public static function format(int|float $paise): string
+    {
+        $paise = (int) round($paise);
+
+        return number_format($paise / 100, $paise % 100 === 0 ? 0 : 2);
     }
 }

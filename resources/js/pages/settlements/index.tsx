@@ -16,7 +16,7 @@ import { Segmented } from '@/components/pg/segmented';
 import { SimpleTable } from '@/components/pg/simple-table';
 import { StatusBadge } from '@/components/pg/status-badge';
 import { formatDateTime } from '@/lib/dates';
-import { formatPaise } from '@/lib/money';
+import { formatPaise, rupeesInput } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import admin from '@/routes/admin';
 import adminAdjustments from '@/routes/admin/adjustments';
@@ -756,7 +756,7 @@ function PaymentDialog({
     const open = detail.lines.filter((line) => line.remaining > 0);
     const form = useForm({
         amounts: Object.fromEntries(
-            open.map((line) => [line.id, (line.remaining / 100).toFixed(2)]),
+            open.map((line) => [line.id, rupeesInput(line.remaining)]),
         ) as Record<string, string>,
         paid_at: today,
         reference: '',

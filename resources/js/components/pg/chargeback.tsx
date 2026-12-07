@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { Download, Eye, Undo2 } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { formatDateTime } from '@/lib/dates';
-import { formatPaise } from '@/lib/money';
+import { formatPaise, rupeesInput } from '@/lib/money';
 import { TONE_CLASSES } from '@/lib/status';
 import type { Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -152,7 +152,7 @@ export function RaiseChargebackDialog({
         reason: string;
         proof: File | null;
     }>({
-        amount: (txn.amount / 100).toFixed(2).replace(/\.00$/, ''),
+        amount: rupeesInput(txn.amount),
         debited_at: '',
         reason: '',
         proof: null,

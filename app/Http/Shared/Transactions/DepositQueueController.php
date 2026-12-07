@@ -123,12 +123,12 @@ class DepositQueueController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $transaction->order_amount === null
             ? __(':reference approved · ₹:amount.', [
                 'reference' => $transaction->reference,
-                'amount' => number_format($transaction->amount / 100, 2),
+                'amount' => Money::format($transaction->amount),
             ])
             : __(':reference approved · ₹:amount of ₹:order ordered.', [
                 'reference' => $transaction->reference,
-                'amount' => number_format($transaction->amount / 100, 2),
-                'order' => number_format($transaction->order_amount / 100, 2),
+                'amount' => Money::format($transaction->amount),
+                'order' => Money::format($transaction->order_amount),
             ])]);
 
         return back();

@@ -18,6 +18,7 @@ use App\Domain\Reconciliation\Models\StatementTemplate;
 use App\Domain\Reconciliation\StatementMatcher;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Utr;
+use App\Support\Money;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -380,7 +381,7 @@ class ImportStatement
     private function check(array $line, PaymentAccount $account, Collection $transactions, Collection $parts, ?string $twin): array
     {
         $utr = $line['utr_normalized'];
-        $rupees = fn (int $paise) => '₹'.number_format($paise / 100, 2);
+        $rupees = fn (int $paise) => '₹'.Money::format($paise);
         $warn = fn (string $message) => ['level' => 'warn', 'message' => $message];
         $ref = fn (Transaction $txn) => ['reference' => $txn->reference, 'status' => $txn->status];
 

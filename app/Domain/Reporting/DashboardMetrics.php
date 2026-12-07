@@ -18,6 +18,7 @@ use App\Domain\Settlement\Models\Settlement;
 use App\Domain\Settlement\Models\SettlementPayment;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Webhook\Models\WebhookEvent;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -440,6 +441,6 @@ class DashboardMetrics
 
     private function money(int $paise): string
     {
-        return '₹'.number_format($paise / 100, 2);
+        return '₹'.Money::format($paise);
     }
 }

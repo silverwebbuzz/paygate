@@ -368,7 +368,8 @@ class ReportingTest extends TestCase
         $content = Storage::disk('local')->get($csv->file->path);
         $this->assertStringContainsString('Sr,"Branch Name","Total Amount",Commission,"Total Commission"', $content);
         $this->assertStringContainsString("'=HYPERLINK", $content); // never a formula
-        $this->assertStringContainsString('12500.00', $content);
+        $this->assertStringContainsString('12500', $content);
+        $this->assertStringNotContainsString('12500.00', $content); // no .00 on whole rupees
         $this->assertSame('ready', ReportExport::where('format', 'xlsx')->sole()->status);
         $this->assertDatabaseHas('audit_logs', ['action' => 'report.exported', 'actor_id' => $this->admin->id]);
 

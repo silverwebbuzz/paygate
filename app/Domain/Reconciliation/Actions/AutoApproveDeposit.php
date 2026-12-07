@@ -15,6 +15,7 @@ use App\Domain\Transaction\Enums\PayinStatus;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Models\TransactionEvent;
 use App\Domain\Transaction\Utr;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -190,8 +191,8 @@ class AutoApproveDeposit
             $moved = $this->move->handle($actor, $payin, $account, __('Automatic: the bank line of :account shows UTR :utr for ₹:bank; the deposit is for ₹:amount. Moved here: a different amount can’t be approved, so decline it.', [
                 'account' => $account->label,
                 'utr' => $line->utr_normalized,
-                'bank' => number_format($line->amount / 100, 2),
-                'amount' => number_format($payin->amount / 100, 2),
+                'bank' => Money::format($line->amount),
+                'amount' => Money::format($payin->amount),
             ]), automatic: true);
 
             $this->alerts->depositAutoMoved($moved, $fromBranch, approved: false, bankAmount: $line->amount);
@@ -245,7 +246,7 @@ class AutoApproveDeposit
                 (string) ($line->utr ?? $line->utr_normalized),
                 __('Approved automatically: the bank line shows UTR :utr for ₹:amount.', [
                     'utr' => $line->utr_normalized,
-                    'amount' => number_format($line->amount / 100, 2),
+                    'amount' => Money::format($line->amount),
                 ]),
             ));
         } catch (ValidationException $exception) {

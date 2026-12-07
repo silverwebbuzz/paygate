@@ -3,6 +3,7 @@
 namespace App\Domain\Reporting;
 
 use App\Domain\Reporting\Reports\Report;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
@@ -73,7 +74,7 @@ class ReportWriter
         }
 
         return match ($type) {
-            'money', 'signed' => $typed ? round((int) $value / 100, 2) : number_format((int) $value / 100, 2, '.', ''),
+            'money', 'signed' => $typed ? round((int) $value / 100, 2) : Money::toRupees((int) $value),
             'count' => (int) $value,
             'percent' => (float) $value,
             'date' => CarbonImmutable::parse((string) $value)->setTimezone((string) config('app.business_timezone'))->format('Y-m-d H:i:s'),

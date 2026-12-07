@@ -5,6 +5,7 @@ namespace App\Domain\Allocation;
 use App\Domain\Allocation\Actions\AllocateAccount;
 use App\Domain\Commission\Enums\Direction;
 use App\Domain\Partner\Models\Partner;
+use App\Support\Money;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -201,6 +202,6 @@ class AccountAvailability
 
     private function rupees(int $paise): string
     {
-        return '₹'.number_format($paise / 100, 2);
+        return '₹'.Money::format($paise);
     }
 }

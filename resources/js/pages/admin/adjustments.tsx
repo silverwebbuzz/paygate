@@ -490,7 +490,7 @@ function NewAdjustment({
                     <TextInput
                         required
                         inputMode="decimal"
-                        placeholder="0.00"
+                        placeholder="0"
                         value={form.data.amount}
                         onChange={(event) =>
                             form.setData('amount', event.target.value)

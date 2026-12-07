@@ -151,7 +151,7 @@ class UtrUniquenessTest extends TestCase
         $line($accounts[0])->assertSessionHasNoErrors();
         // Client request 2026-11-14: refused when typed (Admin sees where it is).
         $line($accounts[1])->assertSessionHasErrors('utr');
-        $this->assertStringContainsString('is already on a credit line of ₹700.00 ('.$accounts[0]->label, (string) session('errors')->first('utr'));
+        $this->assertStringContainsString('is already on a credit line of ₹700 ('.$accounts[0]->label, (string) session('errors')->first('utr'));
 
         $this->assertSame(0, ReconciliationCase::query()->where('type', 'duplicate_utr')->count());
     }

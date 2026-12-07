@@ -253,7 +253,7 @@ class StatementImportTest extends TestCase
         $this->assertSame('ok', $check[2]['level']);
         $this->assertStringContainsString($match->reference, $check[2]['message']);
         $this->assertSame('warn', $check[3]['level']);
-        $this->assertStringContainsString($short->reference.' is for ₹2,000.00; the bank shows ₹1,500.00', $check[3]['message']);
+        $this->assertStringContainsString($short->reference.' is for ₹2,000; the bank shows ₹1,500', $check[3]['message']);
         $this->assertStringContainsString('No deposit has this UTR yet', $check[4]['message']);
         $this->assertStringContainsString('No payout of this branch', $check[6]['message']);
         $this->assertStringContainsString('earlier line of this file has the same UTR', $check[7]['message']);
@@ -376,6 +376,30 @@ class StatementImportTest extends TestCase
 
         $this->assertSame('Wallet', $next['layout']);
         $this->assertSame('d M Y', $next['mapping']['date_format']);
+    }
+
+    public function test_a_paytm_export_with_quoted_values_and_empty_utr_columns_is_read()
+    {
+        // Paytm wraps every value in single quotes and has empty "ref" / UTR
+        // columns before the filled one (client file, 2026-12-07).
+        $csv = "Transaction_ID,Merchant_Unique_Ref,Transaction_Date,Updated_Date,Status,Amount,UTR_No.,Link_Description,Bank_Transaction_ID,RRN\n"
+            ."\"'20261204110990000335587259953371760'\",,'2026-12-04 12:26:56','2026-12-04 12:26:57','SUCCESS',2000.00,,'PI2612045TQLCNPJ','033487622159','033487622159'\n"
+            ."\"'20261204111030000335586427886962699'\",,'2026-12-04 12:23:38','2026-12-04 12:23:39','SUCCESS',6000.50,,'Payment from PhonePe','179152065507','179152065507'\n";
+
+        $preview = $this->flashed($this->preview(UploadedFile::fake()->createWithContent('paytm.csv', $csv)));
+
+        $this->assertSame(2, $preview['mapping']['date']);
+        $this->assertSame('Y-m-d', $preview['mapping']['date_format']);
+        $this->assertSame(5, $preview['mapping']['amount']);
+        $this->assertSame(9, $preview['mapping']['utr']);
+
+        $this->import($preview, 'Paytm')->assertSessionHasNoErrors();
+
+        $lines = StatementEntry::query()->orderBy('amount')->get();
+        $this->assertSame(['033487622159', '179152065507'], $lines->pluck('utr_normalized')->all());
+        $this->assertSame([200000, 600050], $lines->pluck('amount')->all());
+        $this->assertSame('2026-12-04', $lines->first()->value_date->toDateString());
+        $this->assertSame('PI2612045TQLCNPJ', $lines->first()->description);
     }
 
     public function test_statement_history_lists_imports_of_the_branch_and_the_file_downloads()

@@ -6,6 +6,7 @@ use App\Domain\Allocation\AccountAvailability;
 use App\Domain\Allocation\Actions\AllocateAccount;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\Transaction\Models\Transaction;
+use App\Support\Money;
 use Illuminate\Console\Command;
 
 class WhyBusyCommand extends Command
@@ -27,7 +28,7 @@ class WhyBusyCommand extends Command
 
         [$partner, $amount] = $target;
 
-        $this->info("Partner {$partner->code} ({$partner->name}), amount ₹".number_format($amount / 100, 2));
+        $this->info("Partner {$partner->code} ({$partner->name}), amount ₹".Money::format($amount));
 
         $offered = array_values(array_filter(AllocateAccount::METHODS, fn (string $method) => $allocate->partnerAllows($partner, $method)));
         $this->line('Methods the partner offers: '.($offered === [] ? 'none' : implode(', ', $offered)));

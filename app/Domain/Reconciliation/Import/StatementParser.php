@@ -55,18 +55,19 @@ final class StatementParser
         };
 
         $type = $find('/cr\s*\/\s*dr|dr\s*\/\s*cr|^type$|debit\s*\/\s*credit|credit\s*\/\s*debit/');
-        $credit = $find('/credit|deposit|^cr\.?$/', '/debit|withdraw|\//');
-        $debit = $find('/debit|withdraw|^dr\.?$/', '/credit|deposit|\//');
+        // A "…_Credit_Date" or "Credit/Debit_Card…" column holds no amount.
+        $credit = $find('/credit|deposit|^cr\.?$/', '/debit|withdraw|\/|date|time|card/');
+        $debit = $find('/debit|withdraw|^dr\.?$/', '/credit|deposit|\/|date|time|card/');
         $mapping = [
             'header_row' => $headerRow,
             'date' => $find('/value\s*date/') ?? $find('/date/', '/update/') ?? $find('/creat|txn\s*time|transaction\s*time|^time$/'),
             'date_format' => ColumnMapping::DATE_FORMATS[0],
             // Wallet exports have no narration: the payer's name helps most.
             'description' => $find('/narration|description|particular|remark|details/') ?? $find('/^payer/'),
-            'utr' => $find('/utr|rrn|ref(erence)?|chq|cheque/', '/date/') ?? $find('/transaction\s*id|txn\s*id/'),
+            'utr' => self::utrColumn($rows, $headerRow, $headers),
             'credit' => $credit,
             'debit' => $debit,
-            'amount' => $credit === null && $debit === null ? $find('/amount|amt/') : null,
+            'amount' => $credit === null && $debit === null ? $find('/amount|amt/', '/date|time/') : null,
             'type' => $credit === null && $debit === null ? $type : null,
             'balance' => $find('/balance/'),
         ];
@@ -76,6 +77,40 @@ final class StatementParser
         }
 
         return $mapping;
+    }
+
+    /**
+     * The UTR column: of the columns whose name looks like one, the first
+     * that holds UTRs in the first 30 lines (an export can have an empty
+     * "UTR_No." or "Merchant_Unique_Ref" column before the filled one);
+     * the first by name when none has any.
+     *
+     * @param  list<list<mixed>>  $rows
+     * @param  list<string>  $headers  lower-case header texts
+     */
+    private static function utrColumn(array $rows, int $headerRow, array $headers): ?int
+    {
+        $candidates = [];
+
+        foreach (['/utr|rrn|ref(erence)?|chq|cheque/', '/bank\s*_?\s*transaction\s*_?\s*id|transaction\s*_?\s*id|txn\s*_?\s*id/'] as $pattern) {
+            foreach ($headers as $index => $header) {
+                if ($header !== '' && preg_match($pattern, $header) === 1 && preg_match('/date/', $header) !== 1 && ! in_array($index, $candidates, true)) {
+                    $candidates[] = $index;
+                }
+            }
+        }
+
+        $samples = array_slice($rows, $headerRow, 30);
+
+        foreach ($candidates as $column) {
+            foreach ($samples as $row) {
+                if (self::utrFrom(self::text($row[$column] ?? '')) !== null) {
+                    return $column;
+                }
+            }
+        }
+
+        return $candidates[0] ?? null;
     }
 
     /**
@@ -282,16 +317,24 @@ final class StatementParser
 
     /**
      * A cell as trimmed text; whole numbers without ".0" or exponent (a UTR
-     * stored as a number in Excel).
+     * stored as a number in Excel). Some exports (Paytm) wrap every value in
+     * single quotes so Excel keeps it as text: '2026-12-04 12:26:56' and
+     * '033487622159' are read without them.
      */
     public static function text(mixed $value): string
     {
-        return match (true) {
+        $text = match (true) {
             $value === null => '',
             is_float($value) && floor($value) === $value && abs($value) < 1e22 => sprintf('%.0f', $value),
             is_scalar($value) => trim((string) $value),
             default => '',
         };
+
+        if (str_starts_with($text, "'")) {
+            $text = trim(strlen($text) > 1 && str_ends_with($text, "'") ? substr($text, 1, -1) : substr($text, 1));
+        }
+
+        return $text;
     }
 
     /**

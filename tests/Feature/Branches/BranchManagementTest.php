@@ -176,8 +176,8 @@ class BranchManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.branches.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('branches.data.0.limits.deposit_min_amount', '500.00')
-                ->where('branches.data.0.limits.deposit_daily_limit', '5000000.00')
+                ->where('branches.data.0.limits.deposit_min_amount', '500')
+                ->where('branches.data.0.limits.deposit_daily_limit', '5000000')
                 ->where('branches.data.0.limits.withdrawal_daily_limit', '-1'));
 
         $limits = [
@@ -214,8 +214,8 @@ class BranchManagementTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'branch.updated', 'subject_id' => $branch->id, 'actor_id' => $admin->id]);
         $log = AuditLog::query()->where(['action' => 'branch.updated', 'subject_id' => $branch->id])->latest('created_at')->first();
         $this->assertNotNull($log);
-        $this->assertContains('Before Deposit minimum: ₹500.00. Now: ₹250.00', $log->changeLines());
-        $this->assertContains('Before Withdrawal minimum: Unlimited. Now: ₹100.00', $log->changeLines());
+        $this->assertContains('Before Deposit minimum: ₹500. Now: ₹250', $log->changeLines());
+        $this->assertContains('Before Withdrawal minimum: Unlimited. Now: ₹100', $log->changeLines());
 
         $this->actingAs($admin)->get(route('admin.branches.logs', ['search' => 'Delux', 'event' => 'branch.updated', 'party' => $branch->id]))
             ->assertOk()
@@ -225,7 +225,7 @@ class BranchManagementTest extends TestCase
                 ->where('logs.data', function ($rows) {
                     $changes = collect($rows)->flatMap(fn ($row) => $row['changes']);
 
-                    return $changes->contains(fn ($change) => $change['field'] === 'Deposit minimum' && $change['before'] === '₹500.00' && $change['now'] === '₹250.00');
+                    return $changes->contains(fn ($change) => $change['field'] === 'Deposit minimum' && $change['before'] === '₹500' && $change['now'] === '₹250');
                 }));
 
         $this->actingAs($this->admin(SystemRoles::ADMIN_FINANCE))

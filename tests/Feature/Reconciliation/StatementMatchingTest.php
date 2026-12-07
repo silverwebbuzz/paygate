@@ -143,7 +143,7 @@ class StatementMatchingTest extends TestCase
         $this->assertSame('amount_mismatch', $case->type->value);
         $this->assertSame($payin->id, $case->transaction_id);
         $this->assertSame('unmatched', $this->line()->status);
-        $this->assertStringContainsString('4,990.00', (string) $case->notes);
+        $this->assertStringContainsString('₹4,990;', (string) $case->notes);
 
         // Same branch, so the branches match even though the line isn't linked.
         $this->actingAs($this->owner)->get(route('branch.statements.index', ['match' => 'matched']))
@@ -370,7 +370,7 @@ class StatementMatchingTest extends TestCase
         // Client request 2026-11-14: the same UTR is refused when typed, whatever the date or amount.
         $yesterday = now(config('app.business_timezone'))->subDay()->toDateString();
         $this->addLine(['value_date' => $yesterday, 'credit' => '700'])
-            ->assertSessionHasErrors(['utr' => __('UTR :utr is already on a credit line of ₹5,000.00 (:account, :date, added :when). One UTR is one bank transfer: check the number; Admin can correct a wrong line.', [
+            ->assertSessionHasErrors(['utr' => __('UTR :utr is already on a credit line of ₹5,000 (:account, :date, added :when). One UTR is one bank transfer: check the number; Admin can correct a wrong line.', [
                 'utr' => '626812820491',
                 'account' => $this->account->label,
                 'date' => now(config('app.business_timezone'))->format('d M Y'),

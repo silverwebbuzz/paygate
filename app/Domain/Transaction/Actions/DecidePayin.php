@@ -19,6 +19,7 @@ use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Models\TransactionEvent;
 use App\Domain\Transaction\Utr;
 use App\Domain\Webhook\Actions\QueueWebhook;
+use App\Support\Money;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -108,7 +109,7 @@ class DecidePayin
                 // (or, if the bank line was typed wrong, Admin corrects it).
                 if ($received !== $order) {
                     throw ValidationException::withMessages(['received_amount' => __('Only the order amount (₹:order) can be approved. If the customer paid a different amount, decline the deposit.', [
-                        'order' => number_format($order / 100, 2),
+                        'order' => Money::format($order),
                     ])]);
                 }
 
@@ -121,9 +122,9 @@ class DecidePayin
 
                 if ($line !== null) {
                     throw ValidationException::withMessages(['bank_utr' => __('The bank statement shows ₹:bank for UTR :utr, not the order amount ₹:order. A different amount can’t be approved: decline the deposit. If the bank line was typed wrong, Admin corrects it.', [
-                        'bank' => number_format($line->amount / 100, 2),
+                        'bank' => Money::format($line->amount),
                         'utr' => $utr,
-                        'order' => number_format($order / 100, 2),
+                        'order' => Money::format($order),
                     ])]);
                 }
                 $differs = $received !== $order;

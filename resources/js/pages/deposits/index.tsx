@@ -28,7 +28,7 @@ import type { OlderOpen, PeriodValue } from '@/components/pg/period-filter';
 import { TxnFilters } from '@/components/pg/txn-filters';
 import type { TxnFilterValues } from '@/components/pg/txn-filters';
 import { formatDateTime, formatRelative } from '@/lib/dates';
-import { formatPaise } from '@/lib/money';
+import { formatPaise, rupeesInput } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
 import adminDeposits from '@/routes/admin/deposits';
 import { show as fileUrl } from '@/routes/files';
@@ -731,7 +731,7 @@ function ApproveDialog({
     // A matching bank statement line gives the verified UTR.
     const form = useForm({
         bank_utr: txn.bank_line?.utr ?? '',
-        received_amount: (txn.amount / 100).toFixed(2),
+        received_amount: rupeesInput(txn.amount),
         note: '',
     });
     const errors = form.errors as Record<string, string | undefined>;

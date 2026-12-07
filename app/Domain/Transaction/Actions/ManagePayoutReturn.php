@@ -13,6 +13,7 @@ use App\Domain\Transaction\Models\PayoutReturn;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Models\TransactionEvent;
 use App\Domain\Webhook\Actions\QueueWebhook;
+use App\Support\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
@@ -154,7 +155,7 @@ class ManagePayoutReturn
         }
 
         if ($amount <= 0 || $amount > $part->amount) {
-            throw ValidationException::withMessages(['amount' => __('Enter an amount up to that transfer’s amount (₹:max).', ['max' => number_format($part->amount / 100, 2)])]);
+            throw ValidationException::withMessages(['amount' => __('Enter an amount up to that transfer’s amount (₹:max).', ['max' => Money::format($part->amount)])]);
         }
 
         // Bank statements often show only the date: not before the day that

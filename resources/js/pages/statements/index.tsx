@@ -37,7 +37,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { formatDate, formatDateTime } from '@/lib/dates';
-import { formatPaise } from '@/lib/money';
+import { formatPaise, rupeesInput } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
 import adminCases from '@/routes/admin/cases';
 import adminDeposits from '@/routes/admin/deposits';
@@ -1005,7 +1005,7 @@ function EditLine({
 }) {
     const form = useForm({
         utr: line.utr ?? '',
-        amount: (line.amount / 100).toFixed(2),
+        amount: rupeesInput(line.amount),
         note: '',
     });
     const errors = form.errors as Record<string, string | undefined>;
@@ -1104,7 +1104,7 @@ function ApproveFromLine({
                     readOnly
                     tabIndex={-1}
                     className="cursor-not-allowed bg-sf2 font-mono text-tx2"
-                    value={(txn.amount / 100).toFixed(2)}
+                    value={rupeesInput(txn.amount)}
                 />
             </Field>
             <Field label="Note (optional)" error={errors.note}>

@@ -152,21 +152,12 @@ export function StatementEntryBar({
                         }
                     />
                 </Field>
-                <Field label="Description" error={form.errors.description}>
-                    <TextInput
-                        className="h-[34px] text-[13px]"
-                        placeholder="As on the statement"
-                        value={form.data.description}
-                        onChange={(event) =>
-                            form.setData('description', event.target.value)
-                        }
-                    />
-                </Field>
+                {/* No Description field: the client doesn't need it (2026-12-07). */}
                 <Field label="Credit ₹" error={form.errors.credit}>
                     <TextInput
                         inputMode="decimal"
                         className="h-[34px] text-[13px]"
-                        placeholder="0.00"
+                        placeholder="0"
                         value={form.data.credit}
                         disabled={form.data.debit !== ''}
                         onChange={(event) =>
@@ -179,7 +170,7 @@ export function StatementEntryBar({
                         <TextInput
                             inputMode="decimal"
                             className="h-[34px] text-[13px]"
-                            placeholder="0.00"
+                            placeholder="0"
                             value={form.data.debit}
                             disabled={form.data.credit !== ''}
                             onChange={(event) =>

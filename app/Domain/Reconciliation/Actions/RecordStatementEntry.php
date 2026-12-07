@@ -11,6 +11,7 @@ use App\Domain\Reconciliation\Models\StatementEntry;
 use App\Domain\Reconciliation\StatementMatcher;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Utr;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -114,7 +115,7 @@ class RecordStatementEntry
         return __('UTR :utr is already on a :direction line of ₹:amount (:account, :date, added :when). One UTR is one bank transfer: check the number; Admin can correct a wrong line.', [
             'utr' => $twin->utr_normalized,
             'direction' => $twin->entry_direction,
-            'amount' => number_format($twin->amount / 100, 2),
+            'amount' => Money::format($twin->amount),
             'account' => $twin->paymentAccount->label ?? '—',
             'date' => $twin->value_date->format('d M Y'),
             'when' => $twin->created_at->timezone($tz)->format('d M Y, H:i'),

@@ -10,6 +10,7 @@ use App\Domain\Settlement\Models\SettlementLine;
 use App\Domain\Settlement\Models\SettlementPayment;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Utr;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -67,7 +68,7 @@ class RecordSettlementPayment
                 }
 
                 if ($amount > $line->remaining()) {
-                    throw ValidationException::withMessages(["amounts.{$lineId}" => __('At most ₹:max is still open on this line.', ['max' => number_format($line->remaining() / 100, 2)])]);
+                    throw ValidationException::withMessages(["amounts.{$lineId}" => __('At most ₹:max is still open on this line.', ['max' => Money::format($line->remaining())])]);
                 }
 
                 // Paying a partner out must leave what payouts in progress hold.
@@ -76,7 +77,7 @@ class RecordSettlementPayment
                     $free = max(0, $figures['balance'] - $figures['reserved']);
 
                     if ($amount > $free) {
-                        throw ValidationException::withMessages(["amounts.{$lineId}" => __('Only ₹:free can be paid out now: the rest is held for payouts in progress or already used.', ['free' => number_format($free / 100, 2)])]);
+                        throw ValidationException::withMessages(["amounts.{$lineId}" => __('Only ₹:free can be paid out now: the rest is held for payouts in progress or already used.', ['free' => Money::format($free)])]);
                     }
                 }
 

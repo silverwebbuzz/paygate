@@ -168,8 +168,8 @@ class PayoutQueueController extends Controller
 
         $left = $paid->amount - ProcessPayout::paidSoFar($paid);
         Inertia::flash('toast', ['type' => 'success', 'message' => $left === 0
-            ? __(':reference paid in full · ₹:amount.', ['reference' => $paid->reference, 'amount' => number_format($paid->amount / 100, 2)])
-            : __('₹:part recorded on :reference; ₹:left left to pay.', ['part' => number_format($amount / 100, 2), 'reference' => $paid->reference, 'left' => number_format($left / 100, 2)])]);
+            ? __(':reference paid in full · ₹:amount.', ['reference' => $paid->reference, 'amount' => Money::format($paid->amount)])
+            : __('₹:part recorded on :reference; ₹:left left to pay.', ['part' => Money::format($amount), 'reference' => $paid->reference, 'left' => Money::format($left)])]);
 
         return back();
     }

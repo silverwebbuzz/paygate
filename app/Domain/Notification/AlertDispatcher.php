@@ -22,6 +22,7 @@ use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Transaction\Models\TransactionEvent;
 use App\Domain\Transaction\Models\TransactionReversal;
 use App\Domain\Webhook\Models\WebhookEvent;
+use App\Support\Money;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -558,6 +559,6 @@ class AlertDispatcher
 
     private function money(int $paise): string
     {
-        return number_format($paise / 100, 2);
+        return Money::format($paise);
     }
 }

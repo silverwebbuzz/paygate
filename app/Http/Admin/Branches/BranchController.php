@@ -164,7 +164,7 @@ class BranchController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Deposit allowance of :branch is now ₹:balance.', [
             'branch' => $branch->name,
-            'balance' => number_format($record->balance_after / 100, 2),
+            'balance' => Money::format($record->balance_after),
         ])]);
 
         return back();
