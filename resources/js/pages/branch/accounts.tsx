@@ -35,7 +35,7 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
             if (document.visibilityState === 'visible') {
                 router.reload({ only: ['accounts'] });
             }
-        }, 20000);
+        }, 5000);
 
         return () => clearInterval(timer);
     }, [editing]);

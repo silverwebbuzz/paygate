@@ -64,16 +64,19 @@ function compactColumns(
             key: 'account',
             header: 'Account',
             className: 'min-w-[180px]',
-            cell: (a) => <AccountLabel account={a} />,
+            cell: (a) => <div className="font-medium">{a.label}</div>,
         },
         {
             key: 'bank',
             header: 'Bank · Number · IFSC',
             className: 'whitespace-nowrap',
             cell: (a) =>
-                a.is_bank_enabled ? (
+                hasBank(a) ? (
                     <div>
-                        <div>{a.bank_name}</div>
+                        <div>
+                            {a.bank_name}
+                            {!a.is_bank_enabled && <DisabledTag />}
+                        </div>
                         {a.holder && (
                             <div className="text-xs text-tx2">{a.holder}</div>
                         )}
@@ -89,9 +92,12 @@ function compactColumns(
             key: 'upi',
             header: 'UPI',
             cell: (a) =>
-                a.is_upi_enabled ? (
+                hasUpi(a) ? (
                     <div>
-                        <div className="font-mono text-xs">{a.upi_id}</div>
+                        <div className="font-mono text-xs">
+                            {a.upi_id}
+                            {!a.is_upi_enabled && <DisabledTag />}
+                        </div>
                         {a.upi_display_name && (
                             <div className="text-xs text-tx2">
                                 {a.upi_display_name}
@@ -183,7 +189,7 @@ function detailedColumns(
                             .charAt(0)
                             .toUpperCase()}
                     </span>
-                    <AccountLabel account={a} />
+                    <div className="min-w-0 font-semibold">{a.label}</div>
                 </div>
             ),
         },
@@ -195,9 +201,7 @@ function detailedColumns(
                       header: 'Branch',
                       className: 'whitespace-nowrap',
                       cell: (a: AccountRow) => (
-                          <div className="font-medium">
-                              {a.branch?.name}
-                          </div>
+                          <div className="font-medium">{a.branch?.name}</div>
                       ),
                   },
               ]
@@ -237,10 +241,11 @@ function detailedColumns(
             className: 'min-w-[240px]',
             cell: (a) => (
                 <div className="rounded-lg border border-ln2 bg-sf2 px-3 py-2">
-                    {a.is_bank_enabled && (
+                    {hasBank(a) && (
                         <div>
                             <div className="text-xs font-medium">
                                 {a.bank_name}
+                                {!a.is_bank_enabled && <DisabledTag />}
                             </div>
                             <div className="font-mono text-sm font-semibold tracking-wide">
                                 {a.account_number}
@@ -264,12 +269,11 @@ function detailedColumns(
                             </div>
                         </div>
                     )}
-                    {a.is_upi_enabled && a.upi_id && (
+                    {a.upi_id && (
                         <div
                             className={cn(
-                                'flex flex-wrap gap-1',
-                                a.is_bank_enabled &&
-                                    'mt-2 border-t border-ln2 pt-2',
+                                'flex flex-wrap items-center gap-1',
+                                hasBank(a) && 'mt-2 border-t border-ln2 pt-2',
                             )}
                         >
                             <Mark
@@ -293,6 +297,7 @@ function detailedColumns(
                                     mono
                                 />
                             )}
+                            {!a.is_upi_enabled && <DisabledTag />}
                         </div>
                     )}
                     <div className="mt-2 flex flex-wrap gap-1">
@@ -339,21 +344,24 @@ function detailedColumns(
     ];
 }
 
-/** Inactive accounts are marked in red so they are easy to spot. */
-function AccountLabel({ account }: { account: AccountRow }) {
-    const disabled = account.status === 'inactive';
+/**
+ * Bank or UPI details that were added but are switched off still show,
+ * with a red "Disabled" tag (client request 2026-12-07). Nothing shows
+ * when they were never added.
+ */
+function hasBank(account: AccountRow): boolean {
+    return Boolean(account.bank_name || account.account_number);
+}
 
+function hasUpi(account: AccountRow): boolean {
+    return Boolean(account.upi_id);
+}
+
+function DisabledTag() {
     return (
-        <div
-            className={cn('min-w-0 font-semibold', disabled && 'text-er')}
-        >
-            {account.label}
-            {disabled && (
-                <span className="ml-1.5 inline-block rounded-[5px] bg-er/10 px-1.5 py-px align-middle text-[11px] font-semibold text-er">
-                    Disabled
-                </span>
-            )}
-        </div>
+        <span className="ml-1.5 inline-block rounded-[5px] bg-er/10 px-1.5 py-px align-middle text-[11px] font-semibold text-er">
+            Disabled
+        </span>
     );
 }
 
@@ -406,11 +414,7 @@ function StatusCell({
                         )}
                     />
                 </span>
-                {active ? (
-                    'Active'
-                ) : (
-                    <span className="text-er">Inactive</span>
-                )}
+                {active ? 'Active' : <span className="text-er">Inactive</span>}
             </button>
         );
     }

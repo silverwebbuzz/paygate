@@ -63,7 +63,7 @@ export default function AdminAccounts({
             if (document.visibilityState === 'visible') {
                 router.reload({ only: ['accounts', 'counts'] });
             }
-        }, 20000);
+        }, 5000);
 
         return () => clearInterval(timer);
     }, [editing, reviewing]);
