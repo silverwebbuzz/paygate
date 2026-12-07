@@ -22,6 +22,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
@@ -212,5 +214,19 @@ class User extends Authenticatable implements PasskeyUser
             $this->role->permissionValues(),
             fn (string $value) => Permission::tryFrom($value)?->allowedFor($this->type) ?? false,
         ));
+    }
+
+    /**
+     * The authenticator-app QR code. Fortify's own version reads the
+     * `login` form field name off the user, which is not a column, so the
+     * app showed "PayGate : Untitled". Label it with the username instead.
+     */
+    public function twoFactorQrCodeUrl(): string
+    {
+        return app(TwoFactorAuthenticationProvider::class)->qrCodeUrl(
+            (string) config('app.name'),
+            (string) ($this->username ?: $this->name),
+            Fortify::currentEncrypter()->decrypt($this->two_factor_secret),
+        );
     }
 }
