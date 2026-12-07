@@ -12,8 +12,11 @@ type Props = {
 };
 
 export default function PartnerAccounts({ accounts }: Props) {
-    const banks = accounts.filter((a) => a.is_bank_enabled).length;
-    const upis = accounts.filter((a) => a.is_upi_enabled).length;
+    // Switched-off accounts (last 7 days, UX-76) count only as Disabled.
+    const live = accounts.filter((a) => a.status === 'active');
+    const disabled = accounts.length - live.length;
+    const banks = live.filter((a) => a.is_bank_enabled).length;
+    const upis = live.filter((a) => a.is_upi_enabled).length;
 
     return (
         <>
@@ -21,7 +24,7 @@ export default function PartnerAccounts({ accounts }: Props) {
 
             <PageHeader
                 title="Bank & UPI Accounts"
-                description="Active bank accounts and UPI IDs assigned to you."
+                description="Bank accounts and UPI IDs assigned to you. Disabled ones stay here for 7 days, so you can check a customer’s payment slip against the time they were disabled."
                 actions={
                     <Link
                         href={accountsRoutes.logs.index().url}
@@ -33,11 +36,8 @@ export default function PartnerAccounts({ accounts }: Props) {
             />
 
             <FigureGrid>
-                <FigureTile
-                    label="Active"
-                    color="green"
-                    count={accounts.length}
-                />
+                <FigureTile label="Active" color="green" count={live.length} />
+                <FigureTile label="Disabled" color="red" count={disabled} />
                 <FigureTile label="Bank accounts" color="blue" count={banks} />
                 <FigureTile label="UPI IDs" color="blue" count={upis} />
             </FigureGrid>

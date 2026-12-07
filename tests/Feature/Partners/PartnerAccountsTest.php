@@ -9,8 +9,11 @@ use App\Domain\Core\Rbac\Enums\Permission;
 use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
+use App\Domain\PaymentAccount\Actions\ChangeAccountStatus;
 use App\Domain\PaymentAccount\Actions\SavePaymentAccount;
+use App\Domain\PaymentAccount\Enums\AccountStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\BuildsPayinNetwork;
 use Tests\TestCase;
@@ -170,5 +173,85 @@ class PartnerAccountsTest extends TestCase
         $csv = $this->actingAs($this->owner)->get(route('partner.accounts.logs.export'))->streamedContent();
         $this->assertStringStartsWith('When,Change,Status,"Changed details"', $csv);
         $this->assertStringNotContainsString('Bank asked us to stop', $csv);
+    }
+
+    public function test_partners_also_see_accounts_switched_off_in_the_last_7_days_with_the_time()
+    {
+        $change = app(ChangeAccountStatus::class);
+        $old = $this->activeAccount(null, ['account_holder_name' => 'Old Off Holder']);
+        $this->travel(-8)->days();
+        $change->handle($this->networkAdmin, $old, AccountStatus::Inactive);
+        $this->travelBack();
+
+        $off = $this->activeAccount(null, ['account_holder_name' => 'Recent Off Holder', 'bank_name' => 'AAA Bank']);
+        $this->travel(-2)->hours();
+        $change->handle($this->networkAdmin, $off, AccountStatus::Inactive);
+        $this->travelBack();
+        $on = $this->activeAccount(null, ['account_holder_name' => 'Still On Holder', 'bank_name' => 'ZZZ Bank']);
+
+        $response = $this->actingAs($this->owner)->get(route('partner.accounts.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('accounts', 2)
+                // Active first, then the disabled one with its time.
+                ->where('accounts.0.id', $on->id)
+                ->where('accounts.0.inactive_since', null)
+                ->where('accounts.1.id', $off->id)
+                ->where('accounts.1.status', 'inactive')
+                ->where('accounts.1.inactive_since', $off->fresh()->inactive_since->toIso8601String()));
+
+        $this->assertEqualsWithDelta(now()->subHours(2)->timestamp, $off->fresh()->inactive_since->timestamp, 5);
+        $this->assertStringNotContainsString('Old Off Holder', $response->getContent() ?: '');
+
+        // Switched on again: no longer "disabled".
+        $change->handle($this->networkAdmin, $off->fresh(), AccountStatus::Active);
+        $this->assertNull($off->fresh()->inactive_since);
+    }
+
+    public function test_branch_suspend_switches_its_accounts_off_hides_them_and_reactivate_brings_back_only_those()
+    {
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        $this->rate('branch', $this->branch->id, 'deposit', '4');
+        $this->rate('branch', $this->branch->id, 'withdrawal', '3');
+        $on = $this->activeAccount();
+        $offBefore = $this->activeAccount();
+        app(ChangeAccountStatus::class)->handle($this->networkAdmin, $offBefore, AccountStatus::Inactive);
+        $otherBranch = Branch::factory()->create();
+        $this->mapPair($this->partner, $otherBranch);
+        $elsewhere = $this->activeAccount($otherBranch);
+
+        $this->actingAs($admin)->put(route('admin.branches.status', $this->branch), ['status' => 'suspended', 'reason' => 'Bank issues'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.message', '“'.$this->branch->name.'” is now suspended. 1 bank / UPI account is now inactive.');
+
+        $this->assertSame(AccountStatus::Inactive, $on->fresh()->status);
+        $this->assertTrue($on->fresh()->inactive_by_branch);
+        $this->assertFalse($offBefore->fresh()->inactive_by_branch);
+        $this->assertSame(AccountStatus::Active, $elsewhere->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'payment_account.status_changed', 'subject_id' => $on->id, 'actor_id' => $admin->id]);
+
+        // A suspended branch shows nothing to the partner, not even disabled accounts.
+        $this->actingAs($this->owner)->get(route('partner.accounts.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('accounts', 1)->where('accounts.0.id', $elsewhere->id));
+
+        // Nobody switches an account on while the branch is suspended.
+        $this->expectsValidationError(fn () => app(ChangeAccountStatus::class)->handle($admin, $on->fresh(), AccountStatus::Active));
+
+        $this->actingAs($admin)->put(route('admin.branches.status', $this->branch), ['status' => 'active', 'reason' => 'Bank fixed'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.message', '“'.$this->branch->name.'” is now active. 1 bank / UPI account is active again.');
+        $this->assertSame(AccountStatus::Active, $on->fresh()->status);
+        $this->assertFalse($on->fresh()->inactive_by_branch);
+        $this->assertSame(AccountStatus::Inactive, $offBefore->fresh()->status, 'an account off before the suspend stays off');
+    }
+
+    private function expectsValidationError(callable $call): void
+    {
+        try {
+            $call();
+            $this->fail('Expected a validation error.');
+        } catch (ValidationException) {
+            $this->addToAssertionCount(1);
+        }
     }
 }

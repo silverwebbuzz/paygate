@@ -9,6 +9,9 @@ use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Enums\UserStatus;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Core\Organisation\Enums\OrganisationStatus;
+use App\Domain\PaymentAccount\Enums\AccountStatus;
+use App\Domain\PaymentAccount\Enums\AccountVerification;
+use App\Domain\PaymentAccount\Models\PaymentAccount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,11 +25,18 @@ use Illuminate\Validation\ValidationException;
  * they are logged out on their next request (client request 2026-12-07,
  * UX-74). Reactivating a suspended branch switches back on only the users
  * the branch switched off. Offboard can't be undone, so its users stay off.
+ *
+ * Its bank / UPI accounts follow the same rule (UX-76): switched off with
+ * the branch, and back on at Reactivate only those the branch switched off
+ * (and still verified).
  */
 class ChangeBranchStatus
 {
     /** Users switched off or back on by the last handle() call. */
     public int $usersChanged = 0;
+
+    /** Accounts switched off or back on by the last handle() call. */
+    public int $accountsChanged = 0;
 
     public function __construct(private RateBook $rates) {}
 
@@ -63,6 +73,9 @@ class ChangeBranchStatus
             $this->usersChanged = $branch->isStopped()
                 ? $this->switchUsersOff($actor, $branch, $reason)
                 : ($status === OrganisationStatus::Active && $old === OrganisationStatus::Suspended ? $this->switchUsersBackOn($actor, $branch, $reason) : 0);
+            $this->accountsChanged = $branch->isStopped()
+                ? $this->switchAccountsOff($actor, $branch, $reason)
+                : ($status === OrganisationStatus::Active && $old === OrganisationStatus::Suspended ? $this->switchAccountsBackOn($actor, $branch, $reason) : 0);
         });
 
         return $branch;
@@ -92,6 +105,37 @@ class ChangeBranchStatus
         }
 
         return $users->count();
+    }
+
+    private function switchAccountsOff(User $actor, Branch $branch, string $reason): int
+    {
+        $accounts = PaymentAccount::query()->where('branch_id', $branch->id)->where('status', AccountStatus::Active)->get();
+        $why = __('Branch :status: :reason', ['status' => $branch->status->value, 'reason' => $reason]);
+
+        foreach ($accounts as $account) {
+            $account->forceFill(['status' => AccountStatus::Inactive, 'inactive_by_branch' => true, 'paused_until' => null])->save();
+            AuditLog::record('payment_account.status_changed', $account, ['status' => AccountStatus::Active->value], ['status' => AccountStatus::Inactive->value, 'reason' => $why], $actor);
+        }
+
+        return $accounts->count();
+    }
+
+    private function switchAccountsBackOn(User $actor, Branch $branch, string $reason): int
+    {
+        $accounts = PaymentAccount::query()
+            ->where('branch_id', $branch->id)
+            ->where('status', AccountStatus::Inactive)
+            ->where('inactive_by_branch', true)
+            ->where('verification', AccountVerification::Verified)
+            ->get();
+        $why = __('Branch reactivated: :reason', ['reason' => $reason]);
+
+        foreach ($accounts as $account) {
+            $account->forceFill(['status' => AccountStatus::Active])->save();
+            AuditLog::record('payment_account.status_changed', $account, ['status' => AccountStatus::Inactive->value], ['status' => AccountStatus::Active->value, 'reason' => $why], $actor);
+        }
+
+        return $accounts->count();
     }
 
     /**

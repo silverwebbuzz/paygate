@@ -3,10 +3,12 @@
 namespace App\Http\Partner\Accounts;
 
 use App\Domain\Core\Identity\Models\User;
+use App\Domain\Core\Organisation\Enums\OrganisationStatus;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\PaymentAccount\Enums\AccountStatus;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Http\Controller;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -14,6 +16,9 @@ use Inertia\Response;
 
 class AccountController extends Controller
 {
+    /** Switched-off accounts stay on the partner's list this many days (UX-76). */
+    public const DISABLED_DAYS = 7;
+
     public function index(Request $request): Response
     {
         Gate::authorize('accounts.view');
@@ -22,9 +27,18 @@ class AccountController extends Controller
         $actor = $request->user();
         $partner = Partner::query()->findOrFail($actor->partner_id);
 
+        // Accounts of the branches mapped to the partner, while the branch is
+        // active; active ones, and those switched off in the last 7 days with
+        // a "Disabled" tag, so a customer's slip for an account switched off
+        // meanwhile makes sense (client request 2026-12-07, UX-76).
         $accounts = PaymentAccount::query()
-            ->whereIn('branch_id', $partner->branches()->select('branches.id'))
-            ->where('status', AccountStatus::Active)
+            ->whereIn('branch_id', $partner->branches()->where('branches.status', OrganisationStatus::Active)->select('branches.id'))
+            ->where(fn (Builder $query) => $query
+                ->where('status', AccountStatus::Active)
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('status', AccountStatus::Inactive)
+                    ->where('inactive_since', '>=', now()->subDays(self::DISABLED_DAYS))))
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [AccountStatus::Active->value])
             ->orderBy('bank_name')
             ->orderBy('account_holder_name')
             ->orderBy('id')
@@ -60,6 +74,7 @@ class AccountController extends Controller
                 // Partners see the Paused tag too, but can't pause (UX-73).
                 'paused_until' => $account->isPaused() ? $account->paused_until?->toIso8601String() : null,
                 'rejected_reason' => $account->rejected_reason,
+                'inactive_since' => $account->status === AccountStatus::Inactive ? $account->inactive_since?->toIso8601String() : null,
                 'verified_at' => $account->verified_at?->toIso8601String(),
                 'created_at' => $account->created_at?->toIso8601String(),
                 'can' => [

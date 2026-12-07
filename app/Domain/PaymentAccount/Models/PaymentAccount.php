@@ -47,6 +47,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $daily_count_limit
  * @property int $max_open_sessions
  * @property CarbonInterface|null $paused_until new customers skip the account until then (UX-73)
+ * @property CarbonInterface|null $inactive_since when an active account was switched off (UX-76)
+ * @property bool $inactive_by_branch switched off by a branch Suspend / Offboard (UX-76)
  * @property string|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -78,7 +80,30 @@ class PaymentAccount extends Model
             'verified_at' => 'datetime',
             'last_allocated_at' => 'datetime',
             'paused_until' => 'datetime',
+            'inactive_since' => 'datetime',
+            'inactive_by_branch' => 'boolean',
         ];
+    }
+
+    /**
+     * Every path that switches an account off or on (status change,
+     * verification, edit, branch Suspend) keeps inactive_since right:
+     * set when an active account goes off, cleared when it is on again.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (PaymentAccount $account) {
+            if (! $account->isDirty('status')) {
+                return;
+            }
+
+            if ($account->status === AccountStatus::Active) {
+                $account->inactive_since = null;
+                $account->inactive_by_branch = false;
+            } elseif ($account->status === AccountStatus::Inactive && $account->getOriginal('status') === AccountStatus::Active) {
+                $account->inactive_since = now();
+            }
+        });
     }
 
     /**

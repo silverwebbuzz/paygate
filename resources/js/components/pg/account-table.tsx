@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { formatDateTime } from '@/lib/dates';
 import { formatLimit, formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { AccountRow } from './account-form-dialog';
@@ -366,6 +367,24 @@ function DisabledTag() {
     );
 }
 
+/**
+ * Partner page (UX-76): an account switched off in the last 7 days, red
+ * "Disabled" with the time, so a slip for it can be checked.
+ */
+function DisabledSince({ at }: { at: string }) {
+    return (
+        <div>
+            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-er/10 px-2 py-0.5 text-xs font-semibold text-er">
+                <span className="size-1.5 rounded-full bg-er" />
+                Disabled
+            </span>
+            <div className="mt-1 text-[11px] whitespace-nowrap text-tx3">
+                Since {formatDateTime(at)}
+            </div>
+        </div>
+    );
+}
+
 const VERIFICATION_OPTIONS = [
     ['verified', 'Verified'],
     ['pending', 'Pending'],
@@ -385,7 +404,11 @@ function StatusCell({
                 <StatusSwitch account={account} onActive={onActive} />
             ) : (
                 <>
-                    <StatusBadge status={account.status} />
+                    {account.inactive_since ? (
+                        <DisabledSince at={account.inactive_since} />
+                    ) : (
+                        <StatusBadge status={account.status} />
+                    )}
                     {account.verification === 'unverified' &&
                         account.rejected_reason && (
                             <div className="max-w-[180px] text-[11px] text-er">

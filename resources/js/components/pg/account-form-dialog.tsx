@@ -32,6 +32,8 @@ export type AccountRow = {
     status: string;
     /** Set only while the account is paused (UX-73). */
     paused_until: string | null;
+    /** Partner page only: when it was switched off (UX-76). */
+    inactive_since?: string | null;
     rejected_reason: string | null;
     verified_at: string | null;
     created_at: string | null;

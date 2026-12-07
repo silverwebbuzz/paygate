@@ -18,6 +18,8 @@ use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\PaymentAccount\Enums\AccountStatus;
+use App\Domain\PaymentAccount\Enums\AccountVerification;
+use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Domain\Transaction\Models\Transaction;
 use App\Http\Admin\Branches\Requests\BranchRequest;
 use App\Http\Admin\Branches\Requests\ChangeBranchStatusRequest;
@@ -163,6 +165,12 @@ class BranchController extends Controller
                 : trans_choice(':count user is active again.|:count users are active again.', $change->usersChanged));
         }
 
+        if ($change->accountsChanged > 0) {
+            $message .= ' '.($branch->isStopped()
+                ? trans_choice(':count bank / UPI account is now inactive.|:count bank / UPI accounts are now inactive.', $change->accountsChanged)
+                : trans_choice(':count bank / UPI account is active again.|:count bank / UPI accounts are active again.', $change->accountsChanged));
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return back();
@@ -300,6 +308,9 @@ class BranchController extends Controller
             // For the Suspend / Offboard window (UX-74).
             'active_users' => $branch->users()->where('status', UserStatus::Active)->count(),
             'users_back' => $branch->users()->where('status', UserStatus::Suspended)->where('inactive_by_branch', true)->count(),
+            // Bank / UPI accounts, the same way (UX-76).
+            'active_accounts' => PaymentAccount::query()->where('branch_id', $branch->id)->where('status', AccountStatus::Active)->count(),
+            'accounts_back' => PaymentAccount::query()->where('branch_id', $branch->id)->where('status', AccountStatus::Inactive)->where('inactive_by_branch', true)->where('verification', AccountVerification::Verified)->count(),
             'open_deposits' => Transaction::query()->where('branch_id', $branch->id)->where('direction', 'payin')->whereIn('status', ['awaiting_payment', 'payment_submitted', 'payment_detected', 'under_review'])->count(),
             'open_payouts' => Transaction::query()->where('branch_id', $branch->id)->where('direction', 'payout')->whereIn('status', ['assigned', 'processing'])->count(),
         ];

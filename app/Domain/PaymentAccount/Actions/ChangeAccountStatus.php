@@ -26,6 +26,11 @@ class ChangeAccountStatus
             throw ValidationException::withMessages(['status' => __('Verify the account before making it active.')]);
         }
 
+        // A suspended / offboarded branch's accounts stay off (UX-76).
+        if ($status === AccountStatus::Active && $account->branch->isStopped()) {
+            throw ValidationException::withMessages(['status' => __('This branch is :status. Reactivate the branch first.', ['status' => $account->branch->status->value])]);
+        }
+
         $reason = is_string($reason) ? trim($reason) : null;
         $reason = $reason === '' ? null : $reason;
 
@@ -36,7 +41,8 @@ class ChangeAccountStatus
         DB::transaction(function () use ($actor, $account, $status, $reason) {
             $old = $account->status;
             // A switch on or off also ends a pause (UX-73).
-            $account->forceFill(['status' => $status, 'paused_until' => null])->save();
+            // Switched by hand: no longer the branch's to switch back (UX-76).
+            $account->forceFill(['status' => $status, 'paused_until' => null, 'inactive_by_branch' => false])->save();
 
             AuditLog::record('payment_account.status_changed', $account, ['status' => $old->value], array_filter([
                 'status' => $status->value,

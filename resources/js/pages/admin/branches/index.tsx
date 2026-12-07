@@ -95,6 +95,9 @@ type Detail = {
     /** For the Suspend / Offboard window (UX-74). */
     active_users: number;
     users_back: number;
+    /** Bank / UPI accounts, the same way (UX-76). */
+    active_accounts: number;
+    accounts_back: number;
     open_deposits: number;
     open_payouts: number;
 };
@@ -1033,6 +1036,10 @@ function StatusChangeNote({
                     {detail.active_users === 1
                         ? '1 active user'
                         : `${detail.active_users} active users`}{' '}
+                    and{' '}
+                    {detail.active_accounts === 1
+                        ? '1 active bank / UPI account'
+                        : `${detail.active_accounts} active bank / UPI accounts`}{' '}
                     will be switched off.
                 </span>
             )}
@@ -1041,6 +1048,10 @@ function StatusChangeNote({
                     {detail.users_back === 1
                         ? '1 user'
                         : `${detail.users_back} users`}{' '}
+                    and{' '}
+                    {detail.accounts_back === 1
+                        ? '1 bank / UPI account'
+                        : `${detail.accounts_back} bank / UPI accounts`}{' '}
                     switched off by the suspend will be active again.
                 </span>
             )}
