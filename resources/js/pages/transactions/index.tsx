@@ -83,7 +83,16 @@ type Props = {
     partners: { id: string; code: string; name: string }[];
     branch_options: { id: string; code: string; name: string }[];
     summary: Partial<
-        Record<Group, { count: number; amount: number; pending?: number }>
+        Record<
+            Group,
+            {
+                count: number;
+                amount: number;
+                pending?: number;
+                /** Chargeback / return: those approved (the box). */
+                approved?: number;
+            }
+        >
     >;
     selected: string | null;
     detail?: TxnDetail | null;
@@ -244,6 +253,18 @@ export default function Transactions({
     const returnsOpen = direction === 'payout' && summary.return !== undefined;
     const chargebacksOpen =
         direction === 'payin' && summary.chargeback !== undefined;
+    // Partner › Chargebacks / Payout returns: no boxes and no status tabs.
+    // On these pages they counted every deposit / payout of any date, not
+    // the chargebacks / returns (client request 2026-12-07).
+    const reversalOnly = portal === 'partner' && page !== null;
+    const noun =
+        page === 'chargeback'
+            ? ['chargebacks', 'Chargebacks']
+            : page === 'return'
+              ? ['returns', 'Returns']
+              : direction === 'payin'
+                ? ['pay-ins', 'Pay-ins']
+                : ['payouts', 'Payouts'];
 
     const visit = (
         next: Partial<Props['filters'] & PeriodQuery> & ReversalDatesQuery,
@@ -320,7 +341,8 @@ export default function Transactions({
         0,
     );
 
-    const figure = (group: Group) => summary[group] ?? { count: 0, amount: 0 };
+    const figure = (group: Group) =>
+        summary[group] ?? { count: 0, amount: 0, approved: undefined };
 
     const columns: Column<TxnRow>[] = [
         {
@@ -535,29 +557,35 @@ export default function Transactions({
                 </>
             )}
 
-            <FigureGrid>
-                {KPIS[direction]
-                    .filter(
-                        ([group]) =>
-                            (group !== 'return' || returnsOpen) &&
-                            (group !== 'chargeback' || chargebacksOpen),
-                    )
-                    .map(([group, label, color]) => (
-                        <FigureTile
-                            key={group}
-                            label={label}
-                            color={color}
-                            count={figure(group).count}
-                            amount={figure(group).amount}
-                        />
-                    ))}
-            </FigureGrid>
+            {!reversalOnly && (
+                <FigureGrid>
+                    {KPIS[direction]
+                        .filter(
+                            ([group]) =>
+                                (group !== 'return' || returnsOpen) &&
+                                (group !== 'chargeback' || chargebacksOpen),
+                        )
+                        .map(([group, label, color]) => (
+                            <FigureTile
+                                key={group}
+                                label={label}
+                                color={color}
+                                count={
+                                    figure(group).approved ??
+                                    figure(group).count
+                                }
+                                amount={figure(group).amount}
+                            />
+                        ))}
+                </FigureGrid>
+            )}
 
             <Panel className="overflow-hidden">
                 <ViewTabs
                     views={TABS[direction]
                         .filter(
                             ([key]) =>
+                                (!reversalOnly || key === page) &&
                                 (key !== 'return' || returnsOpen) &&
                                 (key !== 'chargeback' || chargebacksOpen),
                         )
@@ -637,7 +665,7 @@ export default function Transactions({
                     onView={(t) => openTxn(t.id)}
                     empty={
                         <EmptyState
-                            title="No pay-ins found"
+                            title={`No ${noun[0]} found`}
                             description={
                                 filters.search ||
                                 filters.status ||
@@ -646,7 +674,7 @@ export default function Transactions({
                                 period ||
                                 dates?.period
                                     ? 'Try another search, filter, period or tab.'
-                                    : 'Pay-ins appear here as soon as they are created.'
+                                    : `${noun[1]} appear here as soon as they are created.`
                             }
                         />
                     }

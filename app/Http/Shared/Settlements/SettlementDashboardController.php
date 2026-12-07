@@ -57,6 +57,10 @@ class SettlementDashboardController extends Controller
             'branch' => $dashboard->side('branch', $period, $partnerIds, $branchIds, withPairs: false),
             default => $dashboard->side('partner', $period, $partnerIds, $branchIds, withPairs: false),
         };
+        // PayGate's margin is Admin's only: never sent to a branch or partner page.
+        if ($side !== 'admin') {
+            unset($figures['total']['margin']);
+        }
 
         return Inertia::render('settlements/dashboard', [
             'portal' => $actor->type->value,

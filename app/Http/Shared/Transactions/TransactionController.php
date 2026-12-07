@@ -262,10 +262,11 @@ class TransactionController extends Controller
     }
 
     /**
-     * Count of deposits with a chargeback; amount = what was approved.
+     * Count of deposits with a chargeback (the tab); approved = those with
+     * an approved one and amount = what was approved (the box).
      *
      * @param  Builder<Transaction>  $query
-     * @return array{count: int, amount: int, pending: int}
+     * @return array{count: int, amount: int, pending: int, approved: int}
      */
     private static function chargebackSummary(Builder $query): array
     {
@@ -273,17 +274,19 @@ class TransactionController extends Controller
             DB::raw('COUNT(*) AS total'),
             DB::raw("COALESCE(SUM((SELECT SUM(cb.amount) FROM chargebacks cb WHERE cb.transaction_id = transactions.id AND cb.status = 'approved')), 0) AS amount"),
             DB::raw("COUNT(*) FILTER (WHERE chargeback_status = 'requested') AS pending"),
+            DB::raw("COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM chargebacks cb WHERE cb.transaction_id = transactions.id AND cb.status = 'approved')) AS approved"),
         ]);
 
-        return ['count' => (int) ($row->total ?? 0), 'amount' => (int) ($row->amount ?? 0), 'pending' => (int) ($row->pending ?? 0)];
+        return ['count' => (int) ($row->total ?? 0), 'amount' => (int) ($row->amount ?? 0), 'pending' => (int) ($row->pending ?? 0), 'approved' => (int) ($row->approved ?? 0)];
     }
 
     /**
-     * Count of payouts with a return; amount = what came back (confirmed).
-     * A payout paid in parts may have one confirmed return per transfer.
+     * Count of payouts with a return (the tab); approved = those with a
+     * confirmed one and amount = what came back (the box). A payout paid in
+     * parts may have one confirmed return per transfer.
      *
      * @param  Builder<Transaction>  $query
-     * @return array{count: int, amount: int, pending: int}
+     * @return array{count: int, amount: int, pending: int, approved: int}
      */
     private static function returnSummary(Builder $query): array
     {
@@ -291,9 +294,10 @@ class TransactionController extends Controller
             DB::raw('COUNT(*) AS total'),
             DB::raw("COALESCE(SUM((SELECT SUM(pr.amount) FROM payout_returns pr WHERE pr.transaction_id = transactions.id AND pr.status = 'approved')), 0) AS amount"),
             DB::raw("COUNT(*) FILTER (WHERE return_status = 'requested') AS pending"),
+            DB::raw("COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM payout_returns pr WHERE pr.transaction_id = transactions.id AND pr.status = 'approved')) AS approved"),
         ]);
 
-        return ['count' => (int) ($row->total ?? 0), 'amount' => (int) ($row->amount ?? 0), 'pending' => (int) ($row->pending ?? 0)];
+        return ['count' => (int) ($row->total ?? 0), 'amount' => (int) ($row->amount ?? 0), 'pending' => (int) ($row->pending ?? 0), 'approved' => (int) ($row->approved ?? 0)];
     }
 
     /**

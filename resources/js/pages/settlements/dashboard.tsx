@@ -26,7 +26,8 @@ type Figures = {
     deposit: Flow;
     withdraw: Flow;
     commission: number;
-    margin: number;
+    /** Admin view only. */
+    margin?: number;
     chargeback: { count: number; amount: number };
     return: { count: number; amount: number };
     adjustments: number;
