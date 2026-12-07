@@ -92,6 +92,11 @@ type Detail = {
     }[];
     transitions: string[];
     blockers: string[];
+    /** For the Suspend / Offboard window (UX-74). */
+    active_users: number;
+    users_back: number;
+    open_deposits: number;
+    open_payouts: number;
 };
 
 type Props = {
@@ -135,13 +140,13 @@ const TRANSITIONS: Record<
         label: 'Suspend',
         tone: 'warning',
         description:
-            'No new customers or payouts are sent to this branch until it is reactivated.',
+            'No new customers or payouts are sent to this branch until it is reactivated. All its users become inactive and are logged out at once. When you reactivate the branch, they become active again.',
     },
     offboarded: {
         label: 'Offboard',
         tone: 'danger',
         description:
-            'The branch stops for good. History and balances are kept for settlement.',
+            'The branch stops for good and can never be activated again. All its users become inactive and are logged out at once. History and balances are kept for settlement.',
     },
 };
 
@@ -844,7 +849,14 @@ export default function BranchesIndex({
                     open
                     onOpenChange={(next) => !next && setTransition(null)}
                     title={`${open.status === 'suspended' && transition === 'active' ? 'Reactivate' : TRANSITIONS[transition].label} ${open.name}?`}
-                    description={TRANSITIONS[transition].description}
+                    description={
+                        <StatusChangeNote
+                            text={TRANSITIONS[transition].description}
+                            transition={transition}
+                            from={open.status}
+                            detail={loaded}
+                        />
+                    }
                     confirmLabel={
                         open.status === 'suspended' && transition === 'active'
                             ? 'Reactivate'
@@ -992,4 +1004,56 @@ function Td({
 
 function Off() {
     return <span className="text-xs text-tx3">Off</span>;
+}
+
+/**
+ * The Suspend / Offboard / Reactivate window: what happens to the branch's
+ * users, and a warning when deposits or payouts are still open (UX-74).
+ */
+function StatusChangeNote({
+    text,
+    transition,
+    from,
+    detail,
+}: {
+    text: string;
+    transition: string;
+    from: string;
+    detail: Detail | null;
+}) {
+    const stopping = transition === 'suspended' || transition === 'offboarded';
+    const reactivating = from === 'suspended' && transition === 'active';
+    const open = detail ? detail.open_deposits + detail.open_payouts : 0;
+
+    return (
+        <>
+            {text}
+            {detail && stopping && (
+                <span className="mt-2 block font-medium text-tx">
+                    {detail.active_users === 1
+                        ? '1 active user'
+                        : `${detail.active_users} active users`}{' '}
+                    will be switched off.
+                </span>
+            )}
+            {detail && reactivating && (
+                <span className="mt-2 block font-medium text-tx">
+                    {detail.users_back === 1
+                        ? '1 user'
+                        : `${detail.users_back} users`}{' '}
+                    switched off by the suspend will be active again.
+                </span>
+            )}
+            {detail && stopping && open > 0 && (
+                <span className="mt-2 block rounded-md bg-wnb px-2.5 py-1.5 font-medium text-wn">
+                    Still open: {detail.open_deposits} deposit
+                    {detail.open_deposits === 1 ? '' : 's'} and{' '}
+                    {detail.open_payouts} payout
+                    {detail.open_payouts === 1 ? '' : 's'}. Branch users can’t
+                    log in after this, so Admin must finish them or move them to
+                    another branch.
+                </span>
+            )}
+        </>
+    );
 }

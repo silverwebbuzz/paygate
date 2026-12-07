@@ -11,12 +11,14 @@ use App\Domain\Branch\Models\BranchLimitTopup;
 use App\Domain\Commission\Enums\Direction;
 use App\Domain\Commission\Models\CommissionRate;
 use App\Domain\Commission\RateBook;
+use App\Domain\Core\Identity\Enums\UserStatus;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Core\Organisation\Enums\OrganisationStatus;
 use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\PaymentAccount\Enums\AccountStatus;
+use App\Domain\Transaction\Models\Transaction;
 use App\Http\Admin\Branches\Requests\BranchRequest;
 use App\Http\Admin\Branches\Requests\ChangeBranchStatusRequest;
 use App\Http\Admin\Branches\Requests\TopUpRequest;
@@ -153,7 +155,15 @@ class BranchController extends Controller
         $status = OrganisationStatus::from($request->string('status')->value());
         $change->handle($request->actor(), $branch, $status, $request->string('reason')->value());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('“:name” is now :status.', ['name' => $branch->name, 'status' => str_replace('_', ' ', $status->value)])]);
+        $message = __('“:name” is now :status.', ['name' => $branch->name, 'status' => str_replace('_', ' ', $status->value)]);
+
+        if ($change->usersChanged > 0) {
+            $message .= ' '.($branch->isStopped()
+                ? trans_choice(':count user is now inactive and logged out.|:count users are now inactive and logged out.', $change->usersChanged)
+                : trans_choice(':count user is active again.|:count users are active again.', $change->usersChanged));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return back();
     }
@@ -287,6 +297,11 @@ class BranchController extends Controller
             'activity' => ActivityFeed::forBranch($branch),
             'transitions' => array_map(fn (OrganisationStatus $next) => $next->value, $branch->status->transitions()),
             'blockers' => $branch->status === OrganisationStatus::Active ? [] : $status->activationBlockers($branch),
+            // For the Suspend / Offboard window (UX-74).
+            'active_users' => $branch->users()->where('status', UserStatus::Active)->count(),
+            'users_back' => $branch->users()->where('status', UserStatus::Suspended)->where('inactive_by_branch', true)->count(),
+            'open_deposits' => Transaction::query()->where('branch_id', $branch->id)->where('direction', 'payin')->whereIn('status', ['awaiting_payment', 'payment_submitted', 'payment_detected', 'under_review'])->count(),
+            'open_payouts' => Transaction::query()->where('branch_id', $branch->id)->where('direction', 'payout')->whereIn('status', ['assigned', 'processing'])->count(),
         ];
     }
 }

@@ -71,6 +71,12 @@ class Branch extends Model
         ];
     }
 
+    /** Suspended or offboarded: its users are switched off (UX-74). */
+    public function isStopped(): bool
+    {
+        return in_array($this->status, [OrganisationStatus::Suspended, OrganisationStatus::Offboarded], true);
+    }
+
     public function usesTopup(): bool
     {
         return $this->deposit_limit_type === 'topup';

@@ -1105,7 +1105,7 @@ export const GUIDE: GuideSection[] = [
                     ],
                     [
                         'Network › Branches',
-                        'Add and edit branches: deposit / withdrawal on or off, limits, commission. **Today** columns show approved deposits / paid payouts only; amounts still waiting show underneath as “+₹X pending”. Daily limits count both.',
+                        'Add and edit branches: deposit / withdrawal on or off, limits, commission. **Today** columns show approved deposits / paid payouts only; amounts still waiting show underneath as “+₹X pending”. Daily limits count both. **Suspend** (can be reactivated) or **Offboard** (for good): all the branch’s users become inactive and are logged out at once; reactivating a suspended branch makes them active again.',
                     ],
                     [
                         'Network › Partner → branches / Branch → partners / Branch mapping',
@@ -1722,6 +1722,10 @@ export const GUIDE: GuideSection[] = [
                     [
                         '“One account gets too many payments at once. How do we stop it for a while?”',
                         'Bank & UPI Accounts › **Pause** on that account. Choose 5, 10, 15 or 30 minutes. New customers are not sent to it, but it stays active, so it still shows in Manual Entry. Payments already shown to customers still work. The orange tag shows the time left. **Add 10 min** gives more time (at most 60 minutes from now), **Resume now** ends it early, and it starts again by itself when the time ends. Every pause is kept in the audit log. For a longer break, switch the account off.',
+                    ],
+                    [
+                        '“What is the difference between Suspend and Offboard for a branch?”',
+                        'Both stop new customers and payouts, and both make all the branch’s users inactive and log them out at once. **Suspend** can be undone: **Reactivate** brings the branch back, and the users the suspend switched off become active again (a user who was already inactive stays inactive). **Offboard** is for good: the branch and its users can never be switched on again. Before either, the window shows how many deposits and payouts are still open: finish them or move them to another branch, because the branch users can’t log in afterwards. While a branch is suspended or offboarded, its users can’t be switched on and no new user can be added.',
                     ],
                     [
                         '“Partner did not get the webhook.”',

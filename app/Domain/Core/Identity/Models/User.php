@@ -35,6 +35,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property-read Partner|null $partner
  * @property-read Branch|null $branch
  * @property UserStatus $status
+ * @property bool $inactive_by_branch switched off by its branch's Suspend / Offboard (UX-74)
  * @property string $name
  * @property string|null $username
  * @property string $password
@@ -70,6 +71,7 @@ class User extends Authenticatable implements PasskeyUser
             'last_login_at' => 'datetime',
             'type' => UserType::class,
             'status' => UserStatus::class,
+            'inactive_by_branch' => 'boolean',
             'notification_preferences' => 'array',
         ];
     }
@@ -77,6 +79,15 @@ class User extends Authenticatable implements PasskeyUser
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
+    }
+
+    /**
+     * A branch user whose branch is suspended or offboarded: can't be
+     * switched on or added until the branch is active again (UX-74).
+     */
+    public function branchIsStopped(): bool
+    {
+        return $this->isType(UserType::Branch) && $this->branch !== null && $this->branch->isStopped();
     }
 
     /**

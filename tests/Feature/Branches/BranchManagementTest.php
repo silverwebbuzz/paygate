@@ -7,11 +7,14 @@ use App\Domain\Commission\Enums\Direction;
 use App\Domain\Commission\Models\CommissionRate;
 use App\Domain\Commission\RateBook;
 use App\Domain\Core\Audit\Models\AuditLog;
+use App\Domain\Core\Identity\Enums\UserStatus;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Core\Organisation\Enums\OrganisationStatus;
+use App\Domain\Core\Rbac\Models\Role;
 use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Partner\Models\Partner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -153,6 +156,71 @@ class BranchManagementTest extends TestCase
         $this->actingAs($admin)->put(route('admin.branches.status', $branch), ['status' => 'suspended', 'reason' => 'Bank issues'])->assertSessionHasNoErrors();
         $this->assertSame(OrganisationStatus::Suspended, $branch->fresh()?->status);
         $this->actingAs($admin)->put(route('admin.branches.status', $branch), ['status' => 'draft', 'reason' => 'x'])->assertSessionHasErrors('status');
+    }
+
+    /** UX-74: Suspend / Offboard switch the branch's users off; Reactivate brings back only those. */
+    public function test_suspend_switches_branch_users_off_and_reactivate_brings_back_only_those()
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->post(route('admin.branches.store'), $this->payload(['activate' => true]));
+        $branch = Branch::firstOrFail();
+        $owner = User::factory()->branch(SystemRoles::BRANCH_OWNER, $branch)->withTwoFactor()->create();
+        $operator = User::factory()->branch(SystemRoles::BRANCH_OPERATOR, $branch)->withTwoFactor()->create();
+        $alreadyOff = User::factory()->branch(SystemRoles::BRANCH_OPERATOR, $branch)->withTwoFactor()->create(['status' => UserStatus::Suspended]);
+        $otherBranchUser = User::factory()->branch(SystemRoles::BRANCH_OPERATOR, Branch::factory()->create())->withTwoFactor()->create();
+
+        $this->actingAs($admin)->get(route('admin.branches.index'))->assertOk(); // sets the Inertia asset version
+        $this->actingAs($admin)
+            ->get(route('admin.branches.index', ['branch' => $branch->id]), [
+                'X-Inertia' => 'true',
+                'X-Inertia-Partial-Component' => 'admin/branches/index',
+                'X-Inertia-Partial-Data' => 'detail',
+                'X-Inertia-Version' => Inertia::getVersion(),
+            ])
+            ->assertJsonPath('props.detail.active_users', 2)
+            ->assertJsonPath('props.detail.open_deposits', 0);
+
+        $this->actingAs($admin)->put(route('admin.branches.status', $branch), ['status' => 'suspended', 'reason' => 'Bank issues'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.message', '“'.$branch->name.'” is now suspended. 2 users are now inactive and logged out.');
+
+        $this->assertFalse($owner->fresh()->isActive());
+        $this->assertFalse($operator->fresh()->isActive());
+        $this->assertTrue($otherBranchUser->fresh()->isActive());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.suspended', 'subject_id' => $owner->id, 'actor_id' => $admin->id]);
+
+        // A logged-in branch user is logged out on the next click.
+        $this->actingAs($owner->fresh())->get(route('branch.accounts.index'))->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Nobody switches a user on, or adds one, while the branch is suspended.
+        $this->actingAs($admin)->put(route('admin.users.status', $owner), ['status' => 'active', 'reason' => 'x'])->assertSessionHasErrors('reason');
+        $this->actingAs($admin)->post(route('admin.branches.users.store', $branch), [
+            'username' => 'newperson',
+            'role_id' => Role::bySlug(SystemRoles::BRANCH_OPERATOR)->id,
+            'password' => 'Str0ng-pass!word',
+            'password_confirmation' => 'Str0ng-pass!word',
+        ])->assertSessionHasErrors('organisation_id');
+
+        $this->actingAs($admin)->put(route('admin.branches.status', $branch), ['status' => 'active', 'reason' => 'Bank fixed'])->assertSessionHasNoErrors();
+        $this->assertTrue($owner->fresh()->isActive());
+        $this->assertTrue($operator->fresh()->isActive());
+        $this->assertFalse($alreadyOff->fresh()->isActive(), 'a user who was off before the suspend stays off');
+        $this->assertFalse($owner->fresh()->inactive_by_branch);
+    }
+
+    public function test_offboard_switches_branch_users_off_for_good()
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->post(route('admin.branches.store'), $this->payload(['activate' => true]));
+        $branch = Branch::firstOrFail();
+        $owner = User::factory()->branch(SystemRoles::BRANCH_OWNER, $branch)->withTwoFactor()->create();
+
+        $this->actingAs($admin)->put(route('admin.branches.status', $branch), ['status' => 'offboarded', 'reason' => 'Closed'])->assertSessionHasNoErrors();
+        $this->assertFalse($owner->fresh()->isActive());
+        $this->actingAs($admin)->put(route('admin.branches.status', $branch), ['status' => 'active', 'reason' => 'x'])->assertSessionHasErrors('status');
+        $this->actingAs($admin)->put(route('admin.users.status', $owner), ['status' => 'active', 'reason' => 'x'])->assertSessionHasErrors('reason');
+        $this->assertFalse($owner->fresh()->isActive());
     }
 
     public function test_limits_from_the_list_change_only_deposit_and_withdrawal_limits()

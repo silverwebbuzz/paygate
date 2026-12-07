@@ -2,6 +2,7 @@
 
 namespace App\Domain\Core\Identity\Actions;
 
+use App\Domain\Branch\Models\Branch;
 use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Enums\UserStatus;
 use App\Domain\Core\Identity\Enums\UserType;
@@ -35,6 +36,10 @@ class CreateUser
             throw ValidationException::withMessages([
                 'organisation_id' => __('Choose the :portal this user works for.', ['portal' => strtolower($type->label())]),
             ]);
+        }
+
+        if ($type === UserType::Branch && Branch::query()->whereKey($organisationId)->first()?->isStopped()) {
+            throw ValidationException::withMessages(['organisation_id' => __('This branch is suspended or offboarded. Reactivate the branch first.')]);
         }
 
         $username = Str::lower($username);

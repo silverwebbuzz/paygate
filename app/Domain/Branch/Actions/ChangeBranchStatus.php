@@ -6,6 +6,7 @@ use App\Domain\Branch\Models\Branch;
 use App\Domain\Commission\Enums\Direction;
 use App\Domain\Commission\RateBook;
 use App\Domain\Core\Audit\Models\AuditLog;
+use App\Domain\Core\Identity\Enums\UserStatus;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Core\Organisation\Enums\OrganisationStatus;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +17,17 @@ use Illuminate\Validation\ValidationException;
  * rate for each enabled direction (commission is calculated on every
  * successful transaction). A branch without accounts may go live; it simply
  * receives no customers until an account is verified and active.
+ *
+ * Suspend and Offboard also switch off every active user of the branch, and
+ * they are logged out on their next request (client request 2026-12-07,
+ * UX-74). Reactivating a suspended branch switches back on only the users
+ * the branch switched off. Offboard can't be undone, so its users stay off.
  */
 class ChangeBranchStatus
 {
+    /** Users switched off or back on by the last handle() call. */
+    public int $usersChanged = 0;
+
     public function __construct(private RateBook $rates) {}
 
     public function handle(User $actor, Branch $branch, OrganisationStatus $status, string $reason): Branch
@@ -50,9 +59,39 @@ class ChangeBranchStatus
             $branch->save();
 
             AuditLog::record('branch.status_changed', $branch, ['status' => $old->value], ['status' => $status->value, 'reason' => $reason], $actor);
+
+            $this->usersChanged = $branch->isStopped()
+                ? $this->switchUsersOff($actor, $branch, $reason)
+                : ($status === OrganisationStatus::Active && $old === OrganisationStatus::Suspended ? $this->switchUsersBackOn($actor, $branch, $reason) : 0);
         });
 
         return $branch;
+    }
+
+    private function switchUsersOff(User $actor, Branch $branch, string $reason): int
+    {
+        $users = $branch->users()->where('status', UserStatus::Active)->get();
+        $why = __('Branch :status: :reason', ['status' => $branch->status->value, 'reason' => $reason]);
+
+        foreach ($users as $user) {
+            $user->forceFill(['status' => UserStatus::Suspended, 'inactive_by_branch' => true])->save();
+            AuditLog::record('user.suspended', $user, ['status' => UserStatus::Active->value], ['status' => UserStatus::Suspended->value, 'reason' => $why], $actor);
+        }
+
+        return $users->count();
+    }
+
+    private function switchUsersBackOn(User $actor, Branch $branch, string $reason): int
+    {
+        $users = $branch->users()->where('status', UserStatus::Suspended)->where('inactive_by_branch', true)->get();
+        $why = __('Branch reactivated: :reason', ['reason' => $reason]);
+
+        foreach ($users as $user) {
+            $user->forceFill(['status' => UserStatus::Active, 'inactive_by_branch' => false])->save();
+            AuditLog::record('user.reactivated', $user, ['status' => UserStatus::Suspended->value], ['status' => UserStatus::Active->value, 'reason' => $why], $actor);
+        }
+
+        return $users->count();
     }
 
     /**

@@ -20,6 +20,10 @@ class ChangeUserStatus
             return $user;
         }
 
+        if ($status === UserStatus::Active && $user->branchIsStopped()) {
+            throw ValidationException::withMessages(['reason' => __('This user’s branch is :status. Reactivate the branch first.', ['status' => $user->branch?->status->value])]);
+        }
+
         if ($status === UserStatus::Suspended && $user->isLastActiveSuperAdmin()) {
             throw ValidationException::withMessages(['reason' => __('This is the only active super admin and cannot be suspended.')]);
         }
@@ -27,7 +31,8 @@ class ChangeUserStatus
         $old = $user->status;
 
         DB::transaction(function () use ($actor, $user, $status, $reason, $old) {
-            $user->forceFill(['status' => $status])->save();
+            // A manual change is the Admin's own decision, not the branch's (UX-74).
+            $user->forceFill(['status' => $status, 'inactive_by_branch' => false])->save();
 
             AuditLog::record(
                 $status === UserStatus::Suspended ? 'user.suspended' : 'user.reactivated',
