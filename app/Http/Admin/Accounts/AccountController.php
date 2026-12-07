@@ -16,6 +16,7 @@ use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Http\Controller;
 use App\Http\Shared\Accounts\AccountPresenter;
 use App\Http\Shared\Accounts\PaymentAccountRequest;
+use App\Support\Crypto\BlindIndex;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,13 +55,24 @@ class AccountController extends Controller
             ->when(in_array($status, ['pending', 'verified', 'unverified'], true), fn (Builder $query) => $query->where('verification', $status))
             ->when(in_array($status, ['active', 'inactive'], true), fn (Builder $query) => $query->where('status', $status))
             ->when($branchIds !== [], fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+            // Search starts at 3 characters. Full account numbers and UPI IDs
+            // are encrypted, so they match only when typed in full (blind index).
+            ->when(mb_strlen($search) >= 3, fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereLike('label', "%{$search}%")
                 ->orWhereLike('account_holder_name', "%{$search}%")
                 ->orWhereLike('upi_display_name', "%{$search}%")
                 ->orWhereLike('bank_name', "%{$search}%")
-                ->orWhere('account_number_last4', $search)
-                ->orWhere('upi_id_last4', $search)))
+                ->orWhereLike('ifsc', "%{$search}%")
+                ->orWhereLike('upi_code', "%{$search}%")
+                ->orWhereLike('account_number_last4', "%{$search}%")
+                ->orWhereLike('upi_id_last4', "%{$search}%")
+                ->orWhereHas('branch', fn (Builder $branch) => $branch
+                    ->whereLike('name', "%{$search}%")
+                    ->orWhereLike('code', "%{$search}%"))
+                ->when(SavePaymentAccount::normaliseAccountNumber($search), fn (Builder $query, string $number) => $query
+                    ->orWhere('account_number_hash', BlindIndex::of('bank_account', $number)))
+                ->when(SavePaymentAccount::normaliseUpiId($search), fn (Builder $query, string $upi) => $query
+                    ->orWhere('upi_id_hash', BlindIndex::of('upi_id', $upi)))))
             ->orderByRaw("CASE WHEN verification = 'pending' THEN 0 ELSE 1 END")
             ->orderBy('label')
             ->paginate(50)

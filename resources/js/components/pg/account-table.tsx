@@ -64,9 +64,7 @@ function compactColumns(
             key: 'account',
             header: 'Account',
             className: 'min-w-[180px]',
-            cell: (a) => (
-                <div className="font-medium">{a.label}</div>
-            ),
+            cell: (a) => <AccountLabel account={a} />,
         },
         {
             key: 'bank',
@@ -185,7 +183,7 @@ function detailedColumns(
                             .charAt(0)
                             .toUpperCase()}
                     </span>
-                    <div className="min-w-0 font-semibold">{a.label}</div>
+                    <AccountLabel account={a} />
                 </div>
             ),
         },
@@ -341,6 +339,24 @@ function detailedColumns(
     ];
 }
 
+/** Inactive accounts are marked in red so they are easy to spot. */
+function AccountLabel({ account }: { account: AccountRow }) {
+    const disabled = account.status === 'inactive';
+
+    return (
+        <div
+            className={cn('min-w-0 font-semibold', disabled && 'text-er')}
+        >
+            {account.label}
+            {disabled && (
+                <span className="ml-1.5 inline-block rounded-[5px] bg-er/10 px-1.5 py-px align-middle text-[11px] font-semibold text-er">
+                    Disabled
+                </span>
+            )}
+        </div>
+    );
+}
+
 const VERIFICATION_OPTIONS = [
     ['verified', 'Verified'],
     ['pending', 'Pending'],
@@ -390,7 +406,11 @@ function StatusCell({
                         )}
                     />
                 </span>
-                {active ? 'Active' : 'Inactive'}
+                {active ? (
+                    'Active'
+                ) : (
+                    <span className="text-er">Inactive</span>
+                )}
             </button>
         );
     }

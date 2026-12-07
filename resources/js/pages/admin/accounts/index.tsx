@@ -85,8 +85,10 @@ export default function AdminAccounts({
     };
 
     useEffect(() => {
-        if (search === filters.search) return;
-        const timer = setTimeout(() => visit({ search }), 300);
+        // Search starts at 3 characters; fewer (or empty) shows all again.
+        const term = search.trim().length >= 3 ? search : '';
+        if (term === filters.search) return;
+        const timer = setTimeout(() => visit({ search: term }), 300);
 
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,12 +183,12 @@ export default function AdminAccounts({
                     </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-b border-ln2 px-3 py-2.5">
-                    <label className="flex h-[30px] w-[260px] items-center gap-2 rounded-[7px] border border-ln px-2.5 text-tx3 focus-within:border-ac">
+                    <label className="flex h-[30px] w-[320px] items-center gap-2 rounded-[7px] border border-ln px-2.5 text-tx3 focus-within:border-ac">
                         <Search className="size-3.5" />
                         <input
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Label, holder, UPI name, bank or last 4"
+                            placeholder="Type 3+ letters: name, bank, IFSC, UPI, branch, number"
                             className="w-full bg-transparent text-[12.5px] text-tx outline-none placeholder:text-tx3"
                         />
                     </label>
