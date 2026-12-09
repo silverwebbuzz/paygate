@@ -313,7 +313,7 @@ export default function Transactions({
         const timer = setInterval(() => {
             if (document.hidden) return;
             router.reload({ only: ['transactions', 'summary', 'hub'] });
-        }, 20000);
+        }, 5000);
 
         return () => clearInterval(timer);
     }, [live]);
@@ -510,7 +510,7 @@ export default function Transactions({
                     eyebrow={
                         live && (
                             <LiveIndicator>
-                                Live · refreshes every 20 s
+                                Live · refreshes every 5 s
                             </LiveIndicator>
                         )
                     }

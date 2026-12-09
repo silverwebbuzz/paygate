@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
  * Entry only, the bank entry bar. The page below it is unchanged.
  *
  * `live`: the page already reloads `hub` with its own refresh; otherwise the
- * tab counts refresh here every 20 s, so new deposits show on every tab.
+ * tab counts refresh here every 5 s, so new deposits show on every tab.
  */
 export function PaymentHubHeader({
     hub,
@@ -48,7 +48,7 @@ export function PaymentHubHeader({
         const timer = setInterval(() => {
             if (document.hidden) return;
             router.reload({ only: ['hub'] });
-        }, 20000);
+        }, 5000);
 
         return () => clearInterval(timer);
     }, [live]);

@@ -141,7 +141,7 @@ export default function Deposits(props: Props) {
         if (tab !== 'pending' && tab !== 'hold') return;
         const timer = setInterval(
             () => router.reload({ only: ['items', 'tabs', 'hub'] }),
-            20000,
+            5000,
         );
 
         return () => clearInterval(timer);
@@ -226,7 +226,7 @@ export default function Deposits(props: Props) {
                 eyebrow={
                     (tab === 'pending' || tab === 'hold') && (
                         <LiveIndicator>
-                            Live · refreshes every 20 s
+                            Live · refreshes every 5 s
                         </LiveIndicator>
                     )
                 }

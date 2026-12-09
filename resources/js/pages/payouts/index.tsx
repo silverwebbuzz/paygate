@@ -131,7 +131,7 @@ export default function Payouts(props: Props) {
         if (tab !== 'to_pay' && tab !== 'paying') return;
         const timer = setInterval(
             () => router.reload({ only: ['items', 'tabs', 'hub'] }),
-            20000,
+            5000,
         );
 
         return () => clearInterval(timer);
@@ -209,7 +209,7 @@ export default function Payouts(props: Props) {
                 eyebrow={
                     (tab === 'to_pay' || tab === 'paying') && (
                         <LiveIndicator>
-                            Live · refreshes every 20 s
+                            Live · refreshes every 5 s
                         </LiveIndicator>
                     )
                 }
