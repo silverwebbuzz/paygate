@@ -252,7 +252,7 @@ class PartnerController extends Controller
             'id', 'name', 'code', 'description', 'website_url', 'return_url', 'callback_url',
             'payin_webhook_url', 'payout_webhook_url', 'api_version', 'is_payin_enabled', 'manual_payment_type',
             'allow_qr', 'allow_upi', 'allow_bank_transfer', 'is_h2h_enabled', 'session_ttl_minutes',
-            'payout_limit_type', 'is_payout_enabled', 'withdraw_url', 'payout_group', 'is_auto_withdrawal',
+            'payout_limit_type', 'is_payout_enabled', 'payout_group', 'is_auto_withdrawal',
             'is_partial_withdrawal', 'partner_type', 'link_ttl_minutes',
         ]);
 

@@ -50,7 +50,6 @@ type PartnerForm = {
     withdrawal_rate: string;
     payout_limit_type: string;
     is_payout_enabled: boolean;
-    withdraw_url: string;
     payout_group: string;
     withdrawal_min_amount: string;
     withdrawal_max_amount: string;
@@ -123,7 +122,6 @@ const STEPS: {
         description: 'Payout rules for this partner.',
         fields: [
             'is_payout_enabled',
-            'withdraw_url',
             'payout_group',
             'withdrawal_min_amount',
             'withdrawal_max_amount',
@@ -187,7 +185,6 @@ function initial(partner: ExistingPartner | null): PartnerForm {
         withdrawal_rate: text(p.withdrawal_rate),
         payout_limit_type: text(p.payout_limit_type, 'daily_reset'),
         is_payout_enabled: flag('is_payout_enabled', false),
-        withdraw_url: text(p.withdraw_url),
         payout_group: text(p.payout_group),
         withdrawal_min_amount: text(p.withdrawal_min_amount, NO_LIMIT),
         withdrawal_max_amount: text(p.withdrawal_max_amount, NO_LIMIT),
@@ -715,14 +712,6 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                                         'The partner can send withdrawal requests.',
                                     )}
                                 </div>
-                                {input('withdraw_url', 'Withdraw URL', {
-                                    type: 'url',
-                                    placeholder: 'https://',
-                                })}
-                                {input('payout_group', 'Group name', {
-                                    maxLength: 100,
-                                    hint: 'Optional label for grouping partners.',
-                                })}
                                 {money(
                                     'withdrawal_min_amount',
                                     'Minimum withdrawal',
@@ -735,7 +724,10 @@ export default function PartnerFormPage({ partner, branches, can }: Props) {
                                     'withdrawal_daily_limit',
                                     'Daily withdrawal limit',
                                 )}
-                                <div />
+                                {input('payout_group', 'Group name', {
+                                    maxLength: 100,
+                                    hint: 'Optional label for grouping partners.',
+                                })}
                                 {toggle(
                                     'is_auto_withdrawal',
                                     'Auto withdrawal',
