@@ -117,6 +117,20 @@ class PayoutRouter
      * @param  list<string>  $excludeBranchIds
      * @return Collection<int, PartnerBranchMapping>
      */
+    /**
+     * Whether some branch is set up to pay this amount for the partner
+     * (mapping and branch on for withdrawals, amount in the branch's range,
+     * a withdrawal rate set). Daily limits are not checked: they free up.
+     */
+    public function hasBranchFor(Partner $partner, int $amount): bool
+    {
+        return $this->candidates($partner, $amount)->contains(fn (PartnerBranchMapping $mapping) => $this->fee($mapping, $amount) !== null);
+    }
+
+    /**
+     * @param  array<int, string>  $excludeBranchIds
+     * @return Collection<int, PartnerBranchMapping>
+     */
     private function candidates(Partner $partner, int $amount, array $excludeBranchIds = [], ?string $onlyBranchId = null): Collection
     {
         return PartnerBranchMapping::query()

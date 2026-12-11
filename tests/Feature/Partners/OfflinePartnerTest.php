@@ -3,8 +3,9 @@
 namespace Tests\Feature\Partners;
 
 use App\Domain\Core\Identity\Models\User;
-use App\Domain\Core\Rbac\SystemRoles;
 use App\Domain\Core\Organisation\Enums\OrganisationStatus;
+use App\Domain\Core\Rbac\SystemRoles;
+use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\PaymentLink\Models\PaymentLink;
 use App\Domain\Platform\SectionRollout;
@@ -237,6 +238,20 @@ class OfflinePartnerTest extends TestCase
         // Used once only.
         $this->post($url, ['type' => 'upi', 'name' => 'Ravi Kumar', 'upi_id' => 'ravi@okhdfc'])->assertSessionHasErrors('link');
         $this->assertSame(1, Transaction::where('direction', 'payout')->count());
+    }
+
+    public function test_a_withdrawal_link_is_refused_when_no_branch_can_pay_it()
+    {
+        // Staging 2026-12-11: the link was made, the customer got stuck.
+        PartnerBranchMapping::query()->where('partner_id', $this->partner->id)->update(['is_withdrawal_enabled' => false]);
+
+        $this->actingAs($this->owner)
+            ->post(route('partner.payment-links.store'), ['direction' => 'payout', 'customer_name' => 'Ravi', 'amount' => '900'])
+            ->assertSessionHasErrors(['amount' => 'No branch is set up to pay a withdrawal of this amount for your account. Contact the admin.']);
+        $this->assertSame(0, PaymentLink::count());
+
+        PartnerBranchMapping::query()->where('partner_id', $this->partner->id)->update(['is_withdrawal_enabled' => true]);
+        $this->makeLink(['direction' => 'payout', 'amount' => '900']);
     }
 
     public function test_a_withdrawal_link_expires_and_unknown_tokens_404()

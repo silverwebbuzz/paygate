@@ -4,10 +4,12 @@ namespace App\Domain\PaymentLink\Actions;
 
 use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Models\User;
+use App\Domain\Notification\AlertDispatcher;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\PartnerApi\Exceptions\ApiException;
 use App\Domain\PaymentLink\Models\PaymentLink;
 use App\Domain\Payout\Actions\CreatePayout;
+use App\Domain\Payout\PayoutRouter;
 use App\Domain\Transaction\Actions\CreatePayin;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
@@ -20,14 +22,20 @@ use Illuminate\Validation\ValidationException;
  * Deposit: the pay-in is made now (origin `link`, open for the partner's
  * link time) and the link is its payment page, so everything after works
  * as for website partners. Withdrawal: only the link is made now, after
- * the partner's payout checks (enabled, min / max, daily limit); the
+ * the partner's payout checks (enabled, min / max, daily limit) and a
+ * check that some branch is set up to pay it; the
  * payout is made when the customer sends their details.
  *
  * The link reference is also the order id the pay-in or payout carries.
  */
 class CreatePaymentLink
 {
-    public function __construct(private CreatePayin $payins, private CreatePayout $payouts) {}
+    public function __construct(
+        private CreatePayin $payins,
+        private CreatePayout $payouts,
+        private PayoutRouter $router,
+        private AlertDispatcher $alerts,
+    ) {}
 
     /**
      * @param  array{direction: string, customer_name: string, customer_mobile?: string|null, amount: int}  $data
@@ -66,6 +74,16 @@ class CreatePaymentLink
                     $link->expires_at = $result['payin']->expires_at ?? $link->expires_at;
                 } else {
                     $this->payouts->ensureAllowed($partner, $link->amount);
+
+                    // Found on staging 2026-12-11: with no branch set up for
+                    // withdrawals the customer only learnt it after typing
+                    // their details. Refuse the link now and tell the admin.
+                    if (! $this->router->hasBranchFor($partner, $link->amount)) {
+                        $this->alerts->payoutNoBranch($partner, $link->amount);
+
+                        throw ValidationException::withMessages(['amount' => __('No branch is set up to pay a withdrawal of this amount for your account. Contact the admin.')]);
+                    }
+
                     $link->token_hash = PaymentLink::hashToken(PaymentLink::tokenFor($link->id));
                 }
 
@@ -116,7 +134,7 @@ class CreatePaymentLink
             'daily_limit_reached' => __('This would go over your daily withdrawal limit.'),
             'customer_blocked' => __('This customer is blocked.'),
             'duplicate_request' => __('This customer already has an unpaid link for this amount, made a few seconds ago. Use that link, or wait a moment.'),
-            'no_branch_available' => __('No branch can pay this withdrawal right now. Please try again later.'),
+            'no_branch_available' => __('This withdrawal can’t be sent right now. Please try again in a few minutes.'),
             default => $exception->getMessage(),
         };
     }
