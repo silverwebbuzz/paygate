@@ -44,7 +44,7 @@ class AccountLogController extends Controller
 
     /** What a partner can filter by. */
     public const PARTNER_EVENTS = [
-        'activated' => 'Active',
+        'activated' => 'Activated', // same word as Admin (client request 2026-12-11)
         'deactivated' => 'Inactive',
         'updated' => 'Bank / UPI changed',
     ];

@@ -147,7 +147,7 @@ class PartnerAccountsTest extends TestCase
                 ->where('portal', 'partner')
                 ->where('branches', [])
                 ->where('events', [
-                    ['value' => 'activated', 'label' => 'Active'],
+                    ['value' => 'activated', 'label' => 'Activated'],
                     ['value' => 'deactivated', 'label' => 'Inactive'],
                     ['value' => 'updated', 'label' => 'Bank / UPI changed'],
                 ])
