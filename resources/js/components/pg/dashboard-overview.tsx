@@ -1,4 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
+import { pickDateTime } from '@/components/pg/period-filter';
 import { Component, Suspense, lazy, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
@@ -195,7 +196,14 @@ export function DashboardOverview({
                     aria-label="From"
                     value={draft.from}
                     onChange={(event) =>
-                        setDraft({ ...draft, from: event.target.value })
+                        setDraft({
+                            ...draft,
+                            from: pickDateTime(
+                                event.target.value,
+                                draft.from,
+                                'start',
+                            ),
+                        })
                     }
                     className="h-10 min-w-[200px] flex-1 rounded-lg border border-ln bg-sf px-3 text-[13px]"
                 />
@@ -204,7 +212,14 @@ export function DashboardOverview({
                     aria-label="To"
                     value={draft.to}
                     onChange={(event) =>
-                        setDraft({ ...draft, to: event.target.value })
+                        setDraft({
+                            ...draft,
+                            to: pickDateTime(
+                                event.target.value,
+                                draft.to,
+                                'end',
+                            ),
+                        })
                     }
                     className="h-10 min-w-[200px] flex-1 rounded-lg border border-ln bg-sf px-3 text-[13px]"
                 />

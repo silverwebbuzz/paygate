@@ -249,16 +249,17 @@ class PayoutReturnTest extends TestCase
         $this->actingAs($checker)->post(route('admin.payout-returns.confirm', $return), $this->confirmation(['proof' => UploadedFile::fake()->image('credit.png')]))->assertSessionHasNoErrors();
         $proof = $return->refresh()->proof_file_id;
 
-        // The bank's proof: Admin and the branch, never the partner.
+        // The bank's proof: Admin, the branch and the partner (2026-12-11), not other branches.
         $this->actingAs($this->operator)->get(route('files.show', $proof))->assertOk()->assertHeader('Content-Disposition', 'inline; filename="credit.png"');
-        $this->actingAs($this->partnerUser)->get(route('files.show', $proof))->assertNotFound();
+        $this->actingAs($this->partnerUser)->get(route('files.show', $proof))->assertOk()->assertHeader('Content-Disposition', 'inline; filename="credit.png"');
+        $this->actingAs($this->partnerUser)->get(route('files.show', [$proof, 'download' => 1]))->assertHeader('Content-Disposition', 'attachment; filename="credit.png"');
         $this->actingAs($otherBranch)->get(route('files.show', $proof))->assertNotFound();
 
         $this->actingAs($this->partnerUser)->get(route('partner.payouts.index', ['status' => 'return']))
             ->assertInertia(fn ($page) => $page
                 ->where('transactions.data.0.payout_return.status', 'approved')
                 ->where('transactions.data.0.payout_return.amount', 250000)
-                ->where('transactions.data.0.payout_return.proof_file_id', null)
+                ->where('transactions.data.0.payout_return.proof_file_id', $proof)
                 ->where('summary.return.count', 1)
                 ->where('summary.return.amount', 250000));
     }

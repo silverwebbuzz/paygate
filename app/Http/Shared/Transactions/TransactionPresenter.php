@@ -118,7 +118,8 @@ class TransactionPresenter
 
     /**
      * The latest chargeback on a deposit. Partners see an approved one only
-     * (the amount they bear and when), never the bank's notice.
+     * (the amount they bear, when, and the bank's notice: client request
+     * 2026-12-11).
      *
      * @return array<string, mixed>|null
      */
@@ -139,7 +140,7 @@ class TransactionPresenter
             'utr' => $partner ? null : $chargeback->utr,
             'debited_at' => $chargeback->debited_at?->toIso8601String(),
             'reason' => $partner ? null : $chargeback->reason,
-            'proof_file_id' => $partner ? null : $chargeback->proof_file_id,
+            'proof_file_id' => $chargeback->proof_file_id,
             'requested_at' => $partner ? null : $chargeback->created_at?->toIso8601String(),
             'requested_by' => $partner ? null : $chargeback->requester->name,
             'decided_at' => $chargeback->decided_at?->toIso8601String(),
@@ -194,8 +195,8 @@ class TransactionPresenter
     }
 
     /**
-     * The latest return on a payout. Partners see it all (they raise it)
-     * except the bank's proof.
+     * The latest return on a payout. Partners see it all (they raise it),
+     * the bank's proof too (client request 2026-12-11), but not who did it.
      *
      * @return array<string, mixed>|null
      */
@@ -218,7 +219,7 @@ class TransactionPresenter
             'returned_at' => $return->returned_at?->toIso8601String(),
             'payout_payment_id' => $return->payout_payment_id,
             'reason' => $return->reason,
-            'proof_file_id' => $partner ? null : $return->proof_file_id,
+            'proof_file_id' => $return->proof_file_id,
             'requested_at' => $return->created_at?->toIso8601String(),
             'requested_by' => $partner ? null : $return->requester->name,
             'decided_at' => $return->decided_at?->toIso8601String(),

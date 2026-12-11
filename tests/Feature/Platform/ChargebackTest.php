@@ -192,7 +192,7 @@ class ChargebackTest extends TestCase
         $this->actingAs($viewer)->post(route('admin.chargebacks.approve', $chargeback))->assertForbidden();
         $this->actingAs($viewer)->get(route('admin.chargebacks.index'))->assertOk();
 
-        // The partner sees no pending chargeback and never the notice.
+        // The partner sees no pending chargeback, nor its notice yet.
         $this->actingAs($partnerUser)->get(route('partner.payins.index'))
             ->assertInertia(fn ($page) => $page->where('transactions.data.0.chargeback', null)->where('transactions.data.0.can.chargeback', false));
         $this->actingAs($partnerUser)->get(route('files.show', $chargeback->proof_file_id))->assertNotFound();
@@ -209,9 +209,15 @@ class ChargebackTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('transactions.data.0.chargeback.status', 'approved')
                 ->where('transactions.data.0.chargeback.amount', 1000000)
-                ->where('transactions.data.0.chargeback.proof_file_id', null)
+                ->where('transactions.data.0.chargeback.proof_file_id', $chargeback->proof_file_id)
                 ->where('summary.chargeback.count', 1)
                 ->where('summary.chargeback.amount', 1000000));
+        // Once approved, the partner can preview and download the bank's notice (2026-12-11).
+        $this->actingAs($partnerUser)->get(route('files.show', $chargeback->proof_file_id))->assertOk()
+            ->assertHeader('Content-Disposition', 'inline; filename="notice.png"');
+        $this->actingAs($partnerUser)->get(route('files.show', [$chargeback->proof_file_id, 'download' => 1]))
+            ->assertHeader('Content-Disposition', 'attachment; filename="notice.png"');
+        $this->actingAs($otherBranch)->get(route('files.show', $chargeback->proof_file_id))->assertNotFound();
     }
 
     public function test_the_bank_date_is_asked_for_and_checked()

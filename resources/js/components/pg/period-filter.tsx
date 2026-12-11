@@ -26,6 +26,26 @@ export const PERIOD_RANGES: [string, string][] = [
 /** "2026-09-25T14:30" in business time, for the date-time pickers. */
 const local = (iso: string) => iso.slice(0, 16);
 
+/**
+ * A date-time picker's new value (client request 2026-12-11): when the date
+ * itself changes, the Start time goes to 12:00 AM and the End time to
+ * 11:59 PM, so the whole day is counted (not the time of the old value,
+ * e.g. "now" from Today). Changing only the time keeps that time.
+ */
+export function pickDateTime(
+    next: string,
+    previous: string,
+    edge: 'start' | 'end',
+): string {
+    const date = next.slice(0, 10);
+
+    if (date.length < 10 || date === previous.slice(0, 10)) {
+        return next;
+    }
+
+    return `${date}T${edge === 'start' ? '00:00' : '23:59'}`;
+}
+
 /** The query that keeps the current period when other filters change. */
 export function periodQuery(period: PeriodValue): PeriodQuery {
     return period.range === 'custom'
@@ -99,7 +119,14 @@ export function PeriodFilter({
                     value={draft.from}
                     max={draft.to}
                     onChange={(event) =>
-                        setDraft({ ...draft, from: event.target.value })
+                        setDraft({
+                            ...draft,
+                            from: pickDateTime(
+                                event.target.value,
+                                draft.from,
+                                'start',
+                            ),
+                        })
                     }
                     className="h-[30px] rounded-[7px] border border-ln bg-sf px-2 text-[12.5px] text-tx"
                 />
@@ -110,7 +137,14 @@ export function PeriodFilter({
                     value={draft.to}
                     min={draft.from}
                     onChange={(event) =>
-                        setDraft({ ...draft, to: event.target.value })
+                        setDraft({
+                            ...draft,
+                            to: pickDateTime(
+                                event.target.value,
+                                draft.to,
+                                'end',
+                            ),
+                        })
                     }
                     className="h-[30px] rounded-[7px] border border-ln bg-sf px-2 text-[12.5px] text-tx"
                 />

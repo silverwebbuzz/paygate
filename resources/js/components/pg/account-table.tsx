@@ -369,14 +369,15 @@ function DisabledTag() {
 
 /**
  * Partner page (UX-76): an account switched off in the last 7 days, red
- * "Disabled" with the time, so a slip for it can be checked.
+ * "Inactive" (the same word Admin and the branch see, client request
+ * 2026-12-11) with the time, so a slip for it can be checked.
  */
-function DisabledSince({ at }: { at: string }) {
+function InactiveSince({ at }: { at: string }) {
     return (
         <div>
             <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-er/10 px-2 py-0.5 text-xs font-semibold text-er">
                 <span className="size-1.5 rounded-full bg-er" />
-                Disabled
+                Inactive
             </span>
             <div className="mt-1 text-[11px] whitespace-nowrap text-tx3">
                 Since {formatDateTime(at)}
@@ -405,7 +406,7 @@ function StatusCell({
             ) : (
                 <>
                     {account.inactive_since ? (
-                        <DisabledSince at={account.inactive_since} />
+                        <InactiveSince at={account.inactive_since} />
                     ) : (
                         <StatusBadge status={account.status} />
                     )}

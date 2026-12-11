@@ -20,8 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Serves a private file after checking the viewer may see what it belongs
- * to. Payment proofs, chargeback notices and payout-return proofs: Admin
- * and the branch only; statement files: Admin and the branch (downloaded, never shown
+ * to. Payment proofs: Admin and the branch only; chargeback notices and
+ * payout-return proofs: the partner too (client request 2026-12-11), a
+ * chargeback's only once approved, as the partner sees it; statement files: Admin and the branch (downloaded, never shown
  * inline). Never cached.
  */
 class FileController extends Controller
@@ -36,17 +37,18 @@ class FileController extends Controller
             $owner instanceof Transaction => $file->purpose === 'payment_proof'
                 && $viewer->type !== UserType::Partner
                 && $viewer->can('view', $owner),
-            // The bank's chargeback notice: Admin and the branch that raised it.
+            // The bank's chargeback notice: Admin, the branch that raised it
+            // and, once approved, the partner.
             $owner instanceof Chargeback => $file->purpose === 'chargeback_proof'
-                && $viewer->type !== UserType::Partner
+                && ($viewer->type !== UserType::Partner || $owner->status === 'approved')
                 && $viewer->can('view', $owner->transaction),
             // The branch's proof of a payout transfer: everyone who sees the
             // payout, the partner too (it shows the transfer, not who made it).
             $owner instanceof PayoutPayment => $file->purpose === 'payout_proof'
                 && $viewer->can('view', $owner->transaction),
-            // The bank's proof that a payout came back: Admin and the branch.
+            // The bank's proof that a payout came back: Admin, the branch and
+            // the partner (who raised the return).
             $owner instanceof PayoutReturn => $file->purpose === 'return_proof'
-                && $viewer->type !== UserType::Partner
                 && $viewer->can('view', $owner->transaction),
             // Imported bank statements: the branch's statement users and Admin.
             $owner instanceof StatementImport => $file->purpose === 'statement'
