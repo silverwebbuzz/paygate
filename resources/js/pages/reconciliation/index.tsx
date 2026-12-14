@@ -21,6 +21,7 @@ import adminReconciliation from '@/routes/admin/reconciliation';
 import branchCases from '@/routes/branch/cases';
 import branchReconciliation from '@/routes/branch/reconciliation';
 import type { UserType } from '@/types';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Figure = { count: number; amount: number };
 
@@ -57,6 +58,12 @@ export default function Reconciliation(props: Props) {
     const cases = portal === 'admin' ? adminCases : branchCases;
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(props.selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('txn');
+    };
     const open = items.data.find((txn) => txn.id === openId) ?? null;
 
     const visit = (
@@ -320,7 +327,7 @@ export default function Reconciliation(props: Props) {
                             : null
                     }
                     portal={portal}
-                    onClose={() => setOpenId(null)}
+                    onClose={() => closeDetail()}
                 />
             )}
         </>

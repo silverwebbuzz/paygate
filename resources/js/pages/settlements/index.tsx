@@ -24,6 +24,7 @@ import adminSettlements from '@/routes/admin/settlements';
 import branchSettlements from '@/routes/branch/settlements';
 import partnerSettlements from '@/routes/partner/settlements';
 import type { UserType } from '@/types';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Figures = {
     opening: number;
@@ -158,6 +159,12 @@ export default function Settlements(props: Props) {
     const { portal, tab, items, filters, counts, kpis, cutoff, parties, can } =
         props;
     const [openId, setOpenId] = useState<string | null>(props.selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('settlement');
+    };
     const [calculating, setCalculating] = useState(false);
     const [paying, setPaying] = useState<Row | null>(null);
     const open = items.data.find((row) => row.id === openId) ?? null;
@@ -500,7 +507,7 @@ export default function Settlements(props: Props) {
                             : null
                     }
                     onPay={() => setPaying(open)}
-                    onClose={() => setOpenId(null)}
+                    onClose={() => closeDetail()}
                 />
             )}
 

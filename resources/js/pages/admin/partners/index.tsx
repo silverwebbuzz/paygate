@@ -25,6 +25,7 @@ import { formatDateTime, formatRelative } from '@/lib/dates';
 import { formatLimit } from '@/lib/money';
 import partnersRoutes from '@/routes/admin/partners';
 import apiKeysRoutes from '@/routes/admin/partners/api-keys';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Row = {
     id: string;
@@ -197,6 +198,12 @@ export default function PartnersIndex({
     const [openId, setOpenId] = useState<string | null>(
         flashCredentials ? null : selected,
     );
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('partner', 'routing_amount');
+    };
     const [tab, setTab] = useState('overview');
     const [transition, setTransition] = useState<string | null>(null);
     const [keyAction, setKeyAction] = useState<
@@ -568,7 +575,7 @@ export default function PartnersIndex({
             {open && (
                 <Drawer
                     open
-                    onOpenChange={(next) => !next && setOpenId(null)}
+                    onOpenChange={(next) => !next && closeDetail()}
                     kind="Partner"
                     title={open.name}
                     status={<StatusBadge status={open.status} />}

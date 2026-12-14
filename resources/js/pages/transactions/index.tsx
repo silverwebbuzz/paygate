@@ -51,6 +51,7 @@ import branch from '@/routes/branch';
 import { show as fileUrl } from '@/routes/files';
 import partner from '@/routes/partner';
 import type { UserType } from '@/types';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Group =
     | 'open'
@@ -248,6 +249,12 @@ export default function Transactions({
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('txn');
+    };
     const [raising, setRaising] = useState<TxnRow | null>(null);
     const [returning, setReturning] = useState<ReturnAction | null>(null);
     const open = transactions.data.find((txn) => txn.id === openId) ?? null;
@@ -753,7 +760,7 @@ export default function Transactions({
                     txn={open}
                     detail={detail && detail.id === open.id ? detail : null}
                     portal={portal}
-                    onClose={() => setOpenId(null)}
+                    onClose={() => closeDetail()}
                 />
             )}
         </>

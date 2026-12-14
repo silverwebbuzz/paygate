@@ -35,6 +35,7 @@ import { show as fileUrl } from '@/routes/files';
 import branchDeposits from '@/routes/branch/deposits';
 import type { UserType } from '@/types';
 import { cleanUtr } from '@/lib/utr';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Tab = 'pending' | 'hold' | 'awaiting' | 'approved' | 'declined';
 
@@ -99,6 +100,12 @@ export default function Deposits(props: Props) {
     );
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(props.selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('txn');
+    };
     const [dialog, setDialog] = useState<Dialog>(null);
     const open = items.data.find((txn) => txn.id === openId) ?? null;
 
@@ -609,7 +616,7 @@ export default function Deposits(props: Props) {
                             : null
                     }
                     portal={portal}
-                    onClose={() => setOpenId(null)}
+                    onClose={() => closeDetail()}
                     actions={decisionButtons(open)}
                 />
             )}

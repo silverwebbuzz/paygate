@@ -39,6 +39,7 @@ import adminCases from '@/routes/admin/cases';
 import branchCases from '@/routes/branch/cases';
 import type { UserType } from '@/types';
 import { cleanUtr } from '@/lib/utr';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type CaseRow = CaseSummary & {
     branch: { code: string; name: string };
@@ -125,6 +126,12 @@ export default function Cases(props: Props) {
     const routes = portal === 'admin' ? adminCases : branchCases;
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(props.selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('case', 'find');
+    };
     const open =
         cases.data.find((item) => item.id === openId) ??
         (props.selected_case?.id === openId ? props.selected_case : null);
@@ -478,7 +485,7 @@ export default function Cases(props: Props) {
                     portal={portal}
                     item={open}
                     candidates={props.candidates ?? null}
-                    onClose={() => setOpenId(null)}
+                    onClose={() => closeDetail()}
                 />
             )}
         </>

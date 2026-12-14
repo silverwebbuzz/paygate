@@ -20,6 +20,7 @@ import { formatLimit, formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import branchesRoutes from '@/routes/admin/branches';
 import topupsRoutes from '@/routes/admin/branches/topups';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Row = {
     id: string;
@@ -165,6 +166,12 @@ export default function BranchesIndex({
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('branch');
+    };
     const [tab, setTab] = useState('overview');
     const [transition, setTransition] = useState<string | null>(null);
     const [topupOpen, setTopupOpen] = useState(false);
@@ -492,7 +499,7 @@ export default function BranchesIndex({
             {open && (
                 <Drawer
                     open
-                    onOpenChange={(next) => !next && setOpenId(null)}
+                    onOpenChange={(next) => !next && closeDetail()}
                     kind="Branch"
                     title={open.name}
                     status={<StatusBadge status={open.status} />}

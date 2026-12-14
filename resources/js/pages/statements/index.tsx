@@ -49,6 +49,7 @@ import branchImports from '@/routes/branch/statement-imports';
 import branchStatements from '@/routes/branch/statements';
 import type { UserType } from '@/types';
 import { cleanUtr } from '@/lib/utr';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Filters = {
     from: string;
@@ -155,6 +156,12 @@ export default function Statements(props: Props) {
     const imports = portal === 'admin' ? adminImports : branchImports;
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(props.selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('line');
+    };
     const [decision, setDecision] = useState<Decision>(null);
     const open = items.data.find((line) => line.id === openId) ?? null;
     // Admin only: an unsettled line's UTR / amount can be corrected.
@@ -851,7 +858,7 @@ export default function Statements(props: Props) {
                             {decisionButtons(open)}
                         </>
                     }
-                    onClose={() => setOpenId(null)}
+                    onClose={() => closeDetail()}
                 />
             )}
 
@@ -943,7 +950,7 @@ export default function Statements(props: Props) {
                                 data: { reason },
                                 preserveScroll: true,
                                 onFinish: () => setDecision(null),
-                                onSuccess: () => setOpenId(null),
+                                onSuccess: () => closeDetail(),
                             },
                         )
                     }
@@ -959,7 +966,7 @@ export default function Statements(props: Props) {
                     accounts={moveTargets(decision.line)}
                     preselect={decision.line.transaction?.account_id}
                     onClose={() => setDecision(null)}
-                    onDone={() => setOpenId(null)}
+                    onDone={() => closeDetail()}
                 />
             )}
             {decision?.kind === 'hold' && decision.line.transaction && (

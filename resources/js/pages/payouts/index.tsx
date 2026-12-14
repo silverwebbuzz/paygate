@@ -30,6 +30,7 @@ import adminPayouts from '@/routes/admin/payouts';
 import branchPayouts from '@/routes/branch/payouts';
 import type { UserType } from '@/types';
 import { cleanUtr } from '@/lib/utr';
+import { clearDetailParam } from '@/lib/detail-param';
 
 type Tab = 'to_pay' | 'paying' | 'paid' | 'failed';
 
@@ -97,6 +98,12 @@ export default function Payouts(props: Props) {
     const routes = portal === 'admin' ? adminPayouts : branchPayouts;
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(props.selected);
+    // Closing the panel also takes its id out of the address (a refresh
+    // must not open it again).
+    const closeDetail = () => {
+        setOpenId(null);
+        clearDetailParam('txn');
+    };
     const [dialog, setDialog] = useState<Dialog>(null);
     const open = items.data.find((row) => row.id === openId) ?? null;
 
@@ -456,7 +463,7 @@ export default function Payouts(props: Props) {
                             : null
                     }
                     portal={portal}
-                    onClose={() => setOpenId(null)}
+                    onClose={() => closeDetail()}
                     actions={actions(open)}
                 />
             )}
