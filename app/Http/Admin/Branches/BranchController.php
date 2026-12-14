@@ -70,6 +70,8 @@ class BranchController extends Controller
         $rates = $this->rates->currentForMany('branch', $ids, 'branch');
         $deposits = $this->usage->today('branch', $ids, Direction::Deposit);
         $withdrawals = $this->usage->today('branch', $ids, Direction::Withdrawal);
+        $depositsPending = $this->usage->pending('branch', $ids, Direction::Deposit);
+        $withdrawalsPending = $this->usage->pending('branch', $ids, Direction::Withdrawal);
         $selected = $request->query('branch');
 
         return Inertia::render('admin/branches/index', [
@@ -89,12 +91,13 @@ class BranchController extends Controller
                 'limits' => UpdateLimitsRequest::formValues($branch),
                 'rates' => $rates[$branch->id] ?? (object) [],
                 // Approved / paid only (client request 2026-11-23); what is
-                // still waiting (reserved) is shown apart as "pending".
+                // still waiting (reserved) is shown apart as "pending",
+                // including what was started on an earlier day.
                 'today' => [
                     'deposit' => $deposits[$branch->id]['confirmed'] ?? 0,
                     'withdrawal' => $withdrawals[$branch->id]['confirmed'] ?? 0,
-                    'deposit_pending' => $deposits[$branch->id]['reserved'] ?? 0,
-                    'withdrawal_pending' => $withdrawals[$branch->id]['reserved'] ?? 0,
+                    'deposit_pending' => $depositsPending[$branch->id] ?? 0,
+                    'withdrawal_pending' => $withdrawalsPending[$branch->id] ?? 0,
                 ],
                 'active_accounts' => $branch->active_accounts_count,
                 'partners_count' => $branch->partners_count,

@@ -24,7 +24,7 @@ class UsageCounters
     /**
      * @param  array<mixed>  $scopeIds
      * @return array<string, array{amount: int, count: int, confirmed: int, reserved: int, sessions: int}> scope id => usage today
-     *                                                                                          amount = confirmed + reserved (for limits); confirmed = approved only (for display)
+     *                                                                                                     amount = confirmed + reserved (for limits); confirmed = approved only (for display)
      */
     public function today(string $scopeType, array $scopeIds, Direction $direction): array
     {
@@ -43,6 +43,31 @@ class UsageCounters
                 'reserved' => (int) $row->reserved_amount,
                 'sessions' => (int) $row->open_sessions,
             ]])
+            ->all();
+    }
+
+    /**
+     * What is still waiting (reserved) per scope, from every business day: a
+     * payout or deposit started yesterday and not yet decided is still
+     * pending today. Each hold is released or confirmed when it's decided.
+     *
+     * @param  array<mixed>  $scopeIds
+     * @return array<string, int> scope id => reserved amount
+     */
+    public function pending(string $scopeType, array $scopeIds, Direction $direction): array
+    {
+        if ($scopeIds === []) {
+            return [];
+        }
+
+        return DB::table('usage_counters')
+            ->where(['scope_type' => $scopeType, 'direction' => $direction->value])
+            ->where('reserved_amount', '>', 0)
+            ->whereIn('scope_id', $scopeIds)
+            ->groupBy('scope_id')
+            ->selectRaw('scope_id, SUM(reserved_amount) as total')
+            ->pluck('total', 'scope_id')
+            ->map(fn ($total) => (int) $total)
             ->all();
     }
 
@@ -89,10 +114,23 @@ class UsageCounters
     }
 
     /**
-     * Turns a reservation into confirmed usage (the payment succeeded).
+     * Turns a reservation into confirmed usage (the payment succeeded),
+     * counted on today's business date.
      */
     public function confirm(string $scopeType, string $scopeId, string $date, Direction $direction, int $amount, bool $hadSession = false, ?int $received = null): void
     {
+        // Approved on a later day (e.g. after midnight): the hold ends on the
+        // day it was made, the money counts on the day it was approved
+        // (UX-64: figures by decided time).
+        $today = self::businessDate();
+
+        if ($date !== $today) {
+            $this->release($scopeType, $scopeId, $date, $direction, $amount, $hadSession);
+            $this->addConfirmed($scopeType, $scopeId, $today, $direction, $received ?? $amount);
+
+            return;
+        }
+
         DB::update(
             'UPDATE usage_counters
              SET reserved_amount = GREATEST(reserved_amount - ?, 0),

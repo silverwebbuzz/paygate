@@ -46,4 +46,15 @@ class PayoutBeneficiary extends Model
             ? '••••'.substr((string) $this->upi_id_encrypted, max(0, (int) strpos((string) $this->upi_id_encrypted, '@') - 4))
             : ($this->bank_name ?? 'Bank').' · XXXX '.$this->account_number_last4.' · '.$this->ifsc;
     }
+
+    /**
+     * The full account number or UPI ID, for Admin and branch screens
+     * (client request 2026-12-14: they need it after payment too).
+     */
+    public function full(): string
+    {
+        return $this->type === 'upi'
+            ? (string) $this->upi_id_encrypted
+            : ($this->bank_name ?? 'Bank').' · '.($this->account_number_encrypted ?? 'XXXX '.$this->account_number_last4).' · '.$this->ifsc;
+    }
 }

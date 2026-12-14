@@ -54,7 +54,8 @@ class TransactionPresenter
             'beneficiary' => $payout && $txn->beneficiary ? [
                 'type' => $txn->beneficiary->type,
                 'name' => $txn->beneficiary->account_holder_name,
-                'masked' => $txn->beneficiary->masked(),
+                // Admin and branches see the full number; partners only the last 4.
+                'masked' => $type === UserType::Partner ? $txn->beneficiary->masked() : $txn->beneficiary->full(),
             ] : null,
             'customer' => $txn->customer ? [
                 'id' => $txn->customer->external_id,

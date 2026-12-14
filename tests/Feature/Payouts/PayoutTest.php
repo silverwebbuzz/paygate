@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Payouts;
 
+use App\Domain\Allocation\UsageCounters;
 use App\Domain\Branch\Models\Branch;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Core\Rbac\SystemRoles;
@@ -405,10 +406,48 @@ class PayoutTest extends TestCase
         $this->actingAs($stranger)->get(route('branch.payouts.index'))
             ->assertInertia(fn (Assert $page) => $page->has('items.data', 0));
 
-        // After it's paid, even the branch sees it masked.
+        // After it's paid: no pay form, but Admin and the branch still see the
+        // full account number; the partner sees only the last 4 digits.
         $this->actingAs($this->operator)->post(route('branch.payouts.complete', $payout), $this->transfer(9000, '526812820491'))->assertSessionHasNoErrors();
         $this->actingAs($this->operator)->get(route('branch.payouts.index', ['tab' => 'paid']))
-            ->assertInertia(fn (Assert $page) => $page->where('items.data.0.pay_to', null));
+            ->assertInertia(fn (Assert $page) => $page->where('items.data.0.pay_to', null)
+                ->where('items.data.0.beneficiary.masked', fn (string $value) => str_contains($value, '50100482716640')));
+        $this->actingAs(User::factory()->admin()->withTwoFactor()->create())->get(route('admin.payouts.index', ['tab' => 'paid']))
+            ->assertInertia(fn (Assert $page) => $page->where('items.data.0.beneficiary.masked', fn (string $value) => str_contains($value, '50100482716640')));
+        $this->actingAs(User::factory()->partner(SystemRoles::PARTNER_OWNER, $this->partner)->withTwoFactor()->create())->get(route('partner.payouts.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('transactions.data.0.beneficiary.masked', fn (string $value) => str_contains($value, 'XXXX 6640') && ! str_contains($value, '50100482716640')));
+    }
+
+    public function test_a_payout_approved_after_midnight_counts_on_the_new_day()
+    {
+        $this->fund($this->branch, 50000);
+        $this->travelTo(now(config('app.business_timezone'))->setTime(23, 50));
+        $id = $this->api('POST', '/v1/payouts', $this->body())->json('data.id');
+        $payout = Transaction::where('reference', $id)->firstOrFail();
+        $created = UsageCounters::businessDate();
+
+        $this->travel(20)->minutes();
+        $this->actingAs($this->operator)->post(route('branch.payouts.complete', $payout), $this->transfer(9000, '526812820491'))->assertSessionHasNoErrors();
+        $today = UsageCounters::businessDate();
+        $this->assertNotSame($created, $today);
+
+        $row = fn (string $date) => DB::table('usage_counters')->where(['scope_type' => 'branch', 'scope_id' => $this->branch->id, 'direction' => 'withdrawal', 'business_date' => $date])->first();
+        $this->assertSame(0, (int) $row($created)->reserved_amount);
+        $this->assertSame(0, (int) $row($created)->confirmed_amount);
+        $this->assertSame(9000, (int) $row($today)->confirmed_amount);
+    }
+
+    public function test_a_payout_from_yesterday_still_waiting_shows_as_pending_today()
+    {
+        $this->fund($this->branch, 50000);
+        $this->travelTo(now(config('app.business_timezone'))->setTime(23, 50));
+        $this->api('POST', '/v1/payouts', $this->body())->assertCreated();
+        $this->travel(20)->minutes();
+
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        $this->actingAs($admin)->get(route('admin.branches.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('branches.data', fn ($rows) => collect($rows)->firstWhere('id', $this->branch->id)['today']['withdrawal_pending'] === 9000
+                && collect($rows)->firstWhere('id', $this->branch->id)['today']['withdrawal'] === 0));
     }
 
     public function test_payouts_need_them_enabled_and_respect_limits()
