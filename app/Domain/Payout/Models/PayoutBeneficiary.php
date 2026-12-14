@@ -48,8 +48,8 @@ class PayoutBeneficiary extends Model
     }
 
     /**
-     * The full account number or UPI ID, for Admin and branch screens
-     * (client request 2026-12-14: they need it after payment too).
+     * The full account number or UPI ID, shown on Admin, branch and
+     * partner screens (client request 2026-12-14, also after payment).
      */
     public function full(): string
     {

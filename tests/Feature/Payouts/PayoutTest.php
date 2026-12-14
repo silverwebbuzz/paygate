@@ -407,7 +407,7 @@ class PayoutTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->has('items.data', 0));
 
         // After it's paid: no pay form, but Admin and the branch still see the
-        // full account number; the partner sees only the last 4 digits.
+        // full account number, and so does the partner who sent it.
         $this->actingAs($this->operator)->post(route('branch.payouts.complete', $payout), $this->transfer(9000, '526812820491'))->assertSessionHasNoErrors();
         $this->actingAs($this->operator)->get(route('branch.payouts.index', ['tab' => 'paid']))
             ->assertInertia(fn (Assert $page) => $page->where('items.data.0.pay_to', null)
@@ -415,7 +415,7 @@ class PayoutTest extends TestCase
         $this->actingAs(User::factory()->admin()->withTwoFactor()->create())->get(route('admin.payouts.index', ['tab' => 'paid']))
             ->assertInertia(fn (Assert $page) => $page->where('items.data.0.beneficiary.masked', fn (string $value) => str_contains($value, '50100482716640')));
         $this->actingAs(User::factory()->partner(SystemRoles::PARTNER_OWNER, $this->partner)->withTwoFactor()->create())->get(route('partner.payouts.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('transactions.data.0.beneficiary.masked', fn (string $value) => str_contains($value, 'XXXX 6640') && ! str_contains($value, '50100482716640')));
+            ->assertInertia(fn (Assert $page) => $page->where('transactions.data.0.beneficiary.masked', fn (string $value) => str_contains($value, '50100482716640')));
     }
 
     public function test_a_payout_approved_after_midnight_counts_on_the_new_day()
