@@ -8,6 +8,7 @@ use App\Domain\Core\Identity\Models\User;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\Platform\SectionRollout;
 use App\Domain\Reporting\Period;
+use App\Domain\Reporting\ReversalCaseFigures;
 use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Webhook\Actions\ResendWebhook;
 use App\Domain\Webhook\Models\WebhookEvent;
@@ -154,6 +155,9 @@ class TransactionController extends Controller
                 'amount' => (int) $counts->whereIn('status', $statuses)->sum('amount'),
             ])->when($extra !== null, fn ($summary) => $summary->put((string) $extra, $chargebacks ? self::chargebackSummary(self::withChargeback($base(), $actor)) : self::returnSummary($base()->whereNotNull('return_status')))),
             'page' => $page,
+            // Chargebacks / Payout returns pages (Admin, branch): boxes of the
+            // cases only, not of every payout (client request 2026-12-14).
+            'cases' => $page === null || $actor->isType(UserType::Partner) ? null : ReversalCaseFigures::for($base(), $page),
             // All deposits / All withdrawals tab (Chargebacks and Payout returns stay pages of their own).
             'hub' => $page === null ? fn () => PaymentHub::props($actor, $direction === 'payout' ? PaymentHub::WITHDRAWAL : PaymentHub::DEPOSIT) : null,
             'selected' => is_string($selected) ? $selected : null,

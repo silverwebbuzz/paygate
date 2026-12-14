@@ -134,8 +134,22 @@ class PayoutReturnTest extends TestCase
                 ->where('transactions.data.0.can.return_record', false)
                 ->where('summary.return.pending', 1));
 
+        // Payout returns page: boxes of the returns only, not of every payout.
+        $this->actingAs($this->admin)->get(route('admin.payout-returns.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('cases.requested', ['count' => 1, 'amount' => $payout->amount])
+                ->where('cases.approved', ['count' => 0, 'amount' => 0])
+                ->where('cases.rejected', ['count' => 0, 'amount' => 0]));
+
         // Half came back.
         $this->actingAs($this->operator)->post(route('branch.payout-returns.confirm', $return), $this->confirmation())->assertSessionHasNoErrors();
+
+        $this->actingAs($this->operator)->get(route('branch.payout-returns.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('cases.requested', ['count' => 0, 'amount' => 0])
+                ->where('cases.approved', ['count' => 1, 'amount' => 250000]));
+        $this->actingAs($this->partnerUser)->get(route('partner.payout-returns.index'))
+            ->assertInertia(fn ($page) => $page->where('cases', null));
 
         // Partner +₹2,500, branch −₹2,500; fees and margin untouched.
         $this->assertSame([665000, -695000, 30000], $this->positions());

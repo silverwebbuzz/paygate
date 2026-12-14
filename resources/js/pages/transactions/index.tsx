@@ -98,6 +98,11 @@ type Props = {
     detail?: TxnDetail | null;
     /** The Chargebacks / Payout returns page: this list fixed on that tab. */
     page?: 'chargeback' | 'return' | null;
+    /** Those pages (Admin, branch): the cases by status, for the boxes. */
+    cases?: Record<
+        'requested' | 'approved' | 'rejected',
+        { count: number; amount: number }
+    > | null;
     /** All deposits / All withdrawals: a tab of Payments › Deposit / Withdrawal. */
     hub?: HubProps | null;
 };
@@ -238,6 +243,7 @@ export default function Transactions({
     selected,
     detail,
     page = null,
+    cases = null,
     hub = null,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
@@ -253,10 +259,11 @@ export default function Transactions({
     const returnsOpen = direction === 'payout' && summary.return !== undefined;
     const chargebacksOpen =
         direction === 'payin' && summary.chargeback !== undefined;
-    // Partner › Chargebacks / Payout returns: no boxes and no status tabs.
-    // On these pages they counted every deposit / payout of any date, not
-    // the chargebacks / returns (client request 2026-12-07).
-    const reversalOnly = portal === 'partner' && page !== null;
+    // Chargebacks / Payout returns pages: no deposit / payout boxes and no
+    // status tabs; they counted every deposit / payout, not the cases
+    // (client requests 2026-12-07 partner, 2026-12-14 Admin and branch).
+    // Admin and branch get boxes of the cases instead.
+    const reversalOnly = page !== null;
     const noun =
         page === 'chargeback'
             ? ['chargebacks', 'Chargebacks']
@@ -555,6 +562,30 @@ export default function Transactions({
                         }
                     />
                 </>
+            )}
+
+            {page && cases && (
+                <FigureGrid>
+                    {(
+                        [
+                            [
+                                'approved',
+                                page === 'return' ? 'Came back' : 'Approved',
+                                'green',
+                            ],
+                            ['requested', 'Waiting', 'orange'],
+                            ['rejected', 'Rejected', 'red'],
+                        ] as const
+                    ).map(([status, label, color]) => (
+                        <FigureTile
+                            key={status}
+                            label={label}
+                            color={color}
+                            count={cases[status].count}
+                            amount={cases[status].amount}
+                        />
+                    ))}
+                </FigureGrid>
             )}
 
             {!reversalOnly && (
