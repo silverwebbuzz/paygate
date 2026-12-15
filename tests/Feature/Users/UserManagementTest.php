@@ -55,6 +55,38 @@ class UserManagementTest extends TestCase
         $this->assertNotContains($stranger->id, [$owner->id, $colleague->id]);
     }
 
+    public function test_admin_filters_users_by_many_partners_and_branches()
+    {
+        [$p1, $p2, $p3] = Partner::factory()->count(3)->create();
+        [$b1, $b2] = Branch::factory()->count(2)->create();
+        $u1 = User::factory()->partner(SystemRoles::PARTNER_OWNER, $p1)->create();
+        $u2 = User::factory()->partner(SystemRoles::PARTNER_OWNER, $p2)->create();
+        User::factory()->partner(SystemRoles::PARTNER_OWNER, $p3)->create();
+        $u4 = User::factory()->branch(SystemRoles::BRANCH_OWNER, $b1)->create();
+        User::factory()->branch(SystemRoles::BRANCH_OWNER, $b2)->create();
+        $ids = fn (array $expected) => fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === collect($expected)->sort()->values()->all();
+
+        $admin = $this->superAdmin();
+
+        // Two partners only.
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['partners' => [$p1->id, $p2->id]]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('users.data', $ids([$u1->id, $u2->id]))
+                ->has('partners', 3)
+                ->has('branches', 2));
+
+        // One branch only.
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['branches' => [$b1->id]]))
+            ->assertInertia(fn (Assert $page) => $page->where('users.data', $ids([$u4->id])));
+
+        // A partner and a branch together show users of both.
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['partners' => [$p1->id], 'branches' => [$b1->id]]))
+            ->assertInertia(fn (Assert $page) => $page->where('users.data', $ids([$u1->id, $u4->id])));
+    }
+
     public function test_users_without_the_permission_cannot_open_users()
     {
         $viewer = User::factory()->partner(SystemRoles::PARTNER_VIEWER)->create();

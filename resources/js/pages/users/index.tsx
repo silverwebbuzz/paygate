@@ -16,6 +16,7 @@ import {
     TextInput,
 } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
+import { MultiSelect } from '@/components/pg/multi-select';
 import { FormDialog } from '@/components/pg/form-dialog';
 import { PageHeader } from '@/components/pg/page-header';
 import { Segmented } from '@/components/pg/segmented';
@@ -69,7 +70,11 @@ type Filters = {
     type: UserType | null;
     status: 'active' | 'inactive' | null;
     search: string;
+    partners: string[];
+    branches: string[];
 };
+
+type OrgOption = { id: string; code: string; name: string };
 
 type Props = {
     portal: UserType;
@@ -79,6 +84,8 @@ type Props = {
     counts: Record<string, number>;
     roles: RoleOption[];
     can: { create: boolean };
+    partners: OrgOption[];
+    branches: OrgOption[];
 };
 
 /** Same screen in every portal; each portal has its own routes. */
@@ -105,6 +112,8 @@ export default function UsersIndex({
     counts,
     roles,
     can,
+    partners,
+    branches,
 }: Props) {
     const routes = ROUTES[portal];
     const isAdmin = portal === 'admin';
@@ -131,7 +140,10 @@ export default function UsersIndex({
         const merged = { ...filters, search, ...next };
         const query = Object.fromEntries(
             Object.entries(merged).filter(
-                ([, value]) => value !== null && value !== '',
+                ([, value]) =>
+                    value !== null &&
+                    value !== '' &&
+                    !(Array.isArray(value) && value.length === 0),
             ),
         );
 
@@ -329,6 +341,28 @@ export default function UsersIndex({
                                 })
                             }
                         />
+                    )}
+                    {isAdmin && !organisation && (
+                        <>
+                            <MultiSelect
+                                noun="partners"
+                                items={partners}
+                                selected={filters.partners}
+                                onChange={(ids) =>
+                                    applyFilters({ partners: ids })
+                                }
+                                className="h-[30px] w-[200px] flex-none rounded-[7px] text-[12.5px]"
+                            />
+                            <MultiSelect
+                                noun="branches"
+                                items={branches}
+                                selected={filters.branches}
+                                onChange={(ids) =>
+                                    applyFilters({ branches: ids })
+                                }
+                                className="h-[30px] w-[200px] flex-none rounded-[7px] text-[12.5px]"
+                            />
+                        </>
                     )}
                     <div className="flex-1" />
                     <span className="text-xs text-tx3">

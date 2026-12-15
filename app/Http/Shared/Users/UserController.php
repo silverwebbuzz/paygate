@@ -23,6 +23,7 @@ use App\Http\Shared\Users\Requests\UserActionRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -83,6 +84,10 @@ class UserController extends Controller
         $type = $actor->isType(UserType::Admin) && $organisation === null ? UserType::tryFrom((string) $request->query('type')) : null;
         $status = in_array($request->query('status'), self::FILTER_STATUSES, true) ? (string) $request->query('status') : null;
         $search = trim((string) $request->query('search'));
+        // Admin's own Users screen: pick any number of partners / branches (none = all).
+        $orgFilters = $actor->isType(UserType::Admin) && $organisation === null;
+        $partnerIds = $orgFilters ? $this->uuids($request->query('partners', [])) : [];
+        $branchIds = $orgFilters ? $this->uuids($request->query('branches', [])) : [];
         // The portal of the users this screen adds.
         $addType = match (true) {
             $organisation instanceof Partner => UserType::Partner,
@@ -97,6 +102,10 @@ class UserController extends Controller
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereLike('username', "%{$search}%")
                 ->orWhereLike('name', "%{$search}%")))
+            // Users of the picked partners and of the picked branches.
+            ->when($partnerIds !== [] || $branchIds !== [], fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->when($partnerIds !== [], fn (Builder $query) => $query->whereIn('partner_id', $partnerIds))
+                ->when($branchIds !== [], fn (Builder $query) => $query->orWhereIn('branch_id', $branchIds))))
             ->orderBy('name')
             ->paginate(25)
             ->withQueryString()
@@ -133,11 +142,30 @@ class UserController extends Controller
                     : route('admin.branches.index', ['branch' => $organisation->id]),
             ],
             'users' => $users,
-            'filters' => ['type' => $type?->value, 'status' => $status, 'search' => $search],
+            'filters' => [
+                'type' => $type?->value,
+                'status' => $status,
+                'search' => $search,
+                'partners' => $partnerIds,
+                'branches' => $branchIds,
+            ],
+            'partners' => $orgFilters ? Partner::query()->orderBy('name')->get(['id', 'code', 'name']) : [],
+            'branches' => $orgFilters ? Branch::query()->orderBy('name')->get(['id', 'code', 'name']) : [],
             'counts' => $this->counts($actor, $organisation),
             'roles' => $this->assignableRoles($actor),
             'can' => ['create' => $actor->can('create', User::class)],
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function uuids(mixed $ids): array
+    {
+        return array_values(array_unique(array_filter(
+            (array) $ids,
+            fn ($id) => is_string($id) && Str::isUuid($id),
+        )));
     }
 
     private function createUser(StoreUserRequest $request, CreateUser $create, UserType $type, ?string $organisationId): RedirectResponse
