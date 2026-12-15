@@ -39,6 +39,7 @@ class PaymentAccountTest extends TestCase
     {
         return [
             'label' => 'HDFC current 1',
+            'account_type' => 'both',
             'account_holder_name' => 'Ashan Ali Shaik',
             'is_bank_enabled' => true,
             'bank_name' => 'HDFC Bank',
@@ -95,7 +96,7 @@ class PaymentAccountTest extends TestCase
         $account = $this->add(['is_qr_enabled' => false]);
         $this->assertTrue($account->is_qr_enabled);
 
-        $this->add(['label' => 'No UPI', 'account_number' => '50100482716641', 'is_upi_enabled' => false, 'upi_id' => null, 'is_qr_enabled' => true]);
+        $this->add(['label' => 'No UPI', 'account_type' => 'bank', 'account_number' => '50100482716641', 'is_upi_enabled' => false, 'upi_id' => null, 'is_qr_enabled' => true]);
         $noUpi = PaymentAccount::query()->where('label', 'No UPI')->firstOrFail();
         $this->assertFalse($noUpi->is_qr_enabled);
     }
@@ -130,7 +131,7 @@ class PaymentAccountTest extends TestCase
 
         // A UPI-only account needs no bank holder name.
         $this->add([
-            'label' => 'UPI only', 'is_bank_enabled' => false, 'account_holder_name' => '', 'bank_name' => '', 'ifsc' => '', 'account_number' => '',
+            'label' => 'UPI only', 'account_type' => 'upi', 'is_bank_enabled' => false, 'account_holder_name' => '', 'bank_name' => '', 'ifsc' => '', 'account_number' => '',
             'upi_id' => 'shop@okaxis', 'upi_display_name' => 'Shop',
         ]);
         $upiOnly = PaymentAccount::query()->where('label', 'UPI only')->sole();

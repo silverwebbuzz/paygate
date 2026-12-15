@@ -7,6 +7,7 @@ use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Notification\AlertDispatcher;
 use App\Domain\PaymentAccount\Enums\AccountStatus;
+use App\Domain\PaymentAccount\Enums\AccountType;
 use App\Domain\PaymentAccount\Enums\AccountVerification;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Support\Crypto\BlindIndex;
@@ -27,6 +28,10 @@ use Illuminate\Validation\ValidationException;
  *   verification. The bank side and the UPI side each carry their own name.
  * - Per-transaction limits must sit inside the branch's deposit limits.
  * - A deleted account cannot be edited, and its numbers may be added again.
+ * - The account type (Only Bank / Only UPI / Both) is chosen when it is
+ *   added and never changes (UX-81). A new account has every method of its
+ *   type on; on edit a "Both" account keeps its two switches, while a
+ *   single-type account never gets the other method.
  */
 class SavePaymentAccount
 {
@@ -38,7 +43,8 @@ class SavePaymentAccount
 
     /**
      * @param  array<string, mixed>  $data  columns plus plain `account_number` / `upi_id`
-     *                                      (null on edit = unchanged)
+     *                                      (null on edit = unchanged); `account_type`
+     *                                      is read on add only (default: from the switches)
      */
     public function handle(User $actor, Branch $branch, ?PaymentAccount $account, array $data): PaymentAccount
     {
@@ -49,13 +55,22 @@ class SavePaymentAccount
         $account ??= new PaymentAccount(['branch_id' => $branch->id, 'created_by' => $actor->id]);
         $isNew = ! $account->exists;
 
-        $accountNumber = self::normaliseAccountNumber($data['account_number'] ?? null);
-        $upiId = self::normaliseUpiId($data['upi_id'] ?? null);
+        $type = $isNew ? self::type($data) : $account->account_type;
+        unset($data['account_type']);
+
+        $accountNumber = $type->hasBank() ? self::normaliseAccountNumber($data['account_number'] ?? null) : null;
+        $upiId = $type->hasUpi() ? self::normaliseUpiId($data['upi_id'] ?? null) : null;
         $previousNumber = $isNew ? null : $account->account_number_encrypted;
         $previousUpi = $isNew ? null : $account->upi_id_encrypted;
         unset($data['account_number'], $data['upi_id']);
 
         $account->fill($data);
+        $account->account_type = $type;
+
+        // A new account has every method of its type on; a single-type
+        // account never has the other one.
+        $account->is_bank_enabled = $type->hasBank() && ($isNew || (bool) $account->is_bank_enabled);
+        $account->is_upi_enabled = $type->hasUpi() && ($isNew || (bool) $account->is_upi_enabled);
         $account->ifsc = $account->ifsc === null ? null : strtoupper($account->ifsc);
 
         if ($accountNumber !== null) {
@@ -110,6 +125,22 @@ class SavePaymentAccount
         });
 
         return $account;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function type(array $data): AccountType
+    {
+        $type = $data['account_type'] ?? null;
+
+        if ($type instanceof AccountType) {
+            return $type;
+        }
+
+        return is_string($type) && AccountType::tryFrom($type) !== null
+            ? AccountType::from($type)
+            : AccountType::fromSwitches((bool) ($data['is_bank_enabled'] ?? false), (bool) ($data['is_upi_enabled'] ?? false));
     }
 
     public static function normaliseAccountNumber(mixed $value): ?string

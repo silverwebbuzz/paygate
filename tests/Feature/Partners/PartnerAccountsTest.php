@@ -65,6 +65,8 @@ class PartnerAccountsTest extends TestCase
                 ->where('accounts.0.account_number', $active->account_number_encrypted)
                 ->where('accounts.0.upi_id', $active->upi_id_encrypted)
                 ->where('accounts.0.upi_display_name', 'Shop UPI')
+                // The type shows on the partner panel too (UX-81).
+                ->where('accounts.0.account_type', 'both')
                 // No deposit limits for partners (client request 2026-11-14).
                 ->where('accounts.0.daily_amount_limit', null)
                 ->where('accounts.0.min_amount', null)

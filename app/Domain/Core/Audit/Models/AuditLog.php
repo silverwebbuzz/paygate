@@ -3,6 +3,7 @@
 namespace App\Domain\Core\Audit\Models;
 
 use App\Domain\Core\Identity\Models\User;
+use App\Domain\PaymentAccount\Enums\AccountType;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -185,6 +186,7 @@ class AuditLog extends Model
         'is_payout_enabled' => 'Pay-out',
         'is_deposit_enabled' => 'Deposits',
         'is_withdrawal_enabled' => 'Withdrawals',
+        'account_type' => 'Type',
         'is_bank_enabled' => 'Bank transfer',
         'is_upi_enabled' => 'UPI',
         'is_qr_enabled' => 'QR',
@@ -244,6 +246,10 @@ class AuditLog extends Model
             $flat = array_is_list($value) ? implode(', ', array_map(strval(...), array_filter($value, fn ($item) => is_scalar($item)))) : '';
 
             return $flat !== '' ? $flat : 'Updated';
+        }
+
+        if ($key === 'account_type' && AccountType::tryFrom((string) $value) !== null) {
+            return AccountType::from((string) $value)->label();
         }
 
         if (in_array($key, ['account_number', 'upi_id', 'ifsc'], true)) {

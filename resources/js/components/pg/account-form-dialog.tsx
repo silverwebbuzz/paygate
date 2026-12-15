@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import type { ComponentProps, ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 import { Field, TextInput } from './field';
 import { FormDialog } from './form-dialog';
 import { SearchSelect } from './multi-select';
@@ -12,6 +13,8 @@ export type AccountRow = {
     /** Bank side: the bank account's holder name. */
     holder: string | null;
     branch?: { id: string; code: string; name: string };
+    /** Chosen when the account is added, locked afterwards (UX-81). */
+    account_type: AccountType;
     is_bank_enabled: boolean;
     bank_name: string | null;
     ifsc: string | null;
@@ -49,6 +52,33 @@ export type AccountRow = {
     };
 };
 
+export type AccountType = 'bank' | 'upi' | 'both';
+
+export const ACCOUNT_TYPES: {
+    value: AccountType;
+    label: string;
+    hint: string;
+}[] = [
+    {
+        value: 'bank',
+        label: 'Only Bank',
+        hint: 'NEFT / IMPS / RTGS to a bank account.',
+    },
+    {
+        value: 'upi',
+        label: 'Only UPI',
+        hint: 'A UPI ID, with a QR code for the exact amount.',
+    },
+    {
+        value: 'both',
+        label: 'Both Bank and UPI',
+        hint: 'A bank account and a UPI ID.',
+    },
+];
+
+export const accountTypeLabel = (type: AccountType) =>
+    ACCOUNT_TYPES.find((option) => option.value === type)?.label ?? type;
+
 const NO_LIMIT = '-1';
 
 const rupees = (paise: number | null) =>
@@ -58,6 +88,10 @@ const rupees = (paise: number | null) =>
  * Add or edit a bank / UPI account. On edit the numbers are never shown;
  * leaving them empty keeps the current ones. Changing payment details sends
  * the account back to PayGate for verification.
+ *
+ * The type (Only Bank / Only UPI / Both) is chosen on add and locked
+ * afterwards (UX-81). Only a "Both" account has the Bank and UPI switches,
+ * and only on edit: a new account has every method of its type on.
  */
 export function AccountFormDialog({
     account,
@@ -76,6 +110,7 @@ export function AccountFormDialog({
     const form = useForm({
         branch_id: '',
         label: account?.label ?? '',
+        account_type: (account?.account_type ?? '') as AccountType | '',
         account_holder_name: account?.holder ?? '',
         is_bank_enabled: account?.is_bank_enabled ?? true,
         bank_name: account?.bank_name ?? '',
@@ -92,11 +127,21 @@ export function AccountFormDialog({
     });
     const { data, setData } = form;
     const errors = form.errors as Record<string, string | undefined>;
+    const type = data.account_type;
+    const hasBank = type === 'bank' || type === 'both';
+    const hasUpi = type === 'upi' || type === 'both';
+    // Only an existing "Both" account can switch one method off.
+    const switches = editing && type === 'both';
+    const showBank = hasBank && (!switches || data.is_bank_enabled);
+    const showUpi = hasUpi && (!switches || data.is_upi_enabled);
 
     const submit = () => {
-        form.transform((values) =>
-            branches ? values : { ...values, branch_id: undefined },
-        );
+        form.transform((values) => ({
+            ...values,
+            branch_id: branches ? values.branch_id : undefined,
+            // Locked once added.
+            account_type: editing ? undefined : values.account_type,
+        }));
         form[method](url, {
             preserveScroll: true,
             preserveState: true,
@@ -179,16 +224,95 @@ export function AccountFormDialog({
                 </div>
 
                 <div className="sm:col-span-2">
-                    <SwitchField
-                        label="Bank transfer"
-                        hint="Customers can pay by NEFT / IMPS / RTGS to this account."
-                        checked={data.is_bank_enabled}
-                        onChange={(checked) =>
-                            setData('is_bank_enabled', checked)
-                        }
-                    />
+                    {editing ? (
+                        <div className="text-sm">
+                            <span className="text-tx2">Type: </span>
+                            <span className="font-medium">
+                                {accountTypeLabel(account.account_type)}
+                            </span>
+                            <span className="ml-1.5 text-xs text-tx3">
+                                (cannot be changed)
+                            </span>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col gap-1.5 text-[12.5px] font-medium text-tx2">
+                            <span>
+                                Type
+                                <span
+                                    aria-hidden="true"
+                                    className="ml-0.5 text-er"
+                                >
+                                    *
+                                </span>
+                            </span>
+                            <div
+                                role="radiogroup"
+                                aria-label="Type"
+                                className="grid gap-2 sm:grid-cols-3"
+                            >
+                                {ACCOUNT_TYPES.map((option) => (
+                                    <label
+                                        key={option.value}
+                                        className={cn(
+                                            'flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2',
+                                            type === option.value
+                                                ? 'border-brand bg-brand/5'
+                                                : 'border-ln hover:border-tx3',
+                                        )}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="account_type"
+                                            value={option.value}
+                                            checked={type === option.value}
+                                            required
+                                            onChange={() =>
+                                                setData(
+                                                    'account_type',
+                                                    option.value,
+                                                )
+                                            }
+                                            className="accent-brand mt-0.5"
+                                        />
+                                        <span>
+                                            <span className="block text-sm font-medium">
+                                                {option.label}
+                                            </span>
+                                            <span className="block text-[11px] text-tx3">
+                                                {option.hint}
+                                            </span>
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                            <span
+                                className={cn(
+                                    'text-xs font-normal',
+                                    errors.account_type
+                                        ? 'text-er'
+                                        : 'text-tx3',
+                                )}
+                            >
+                                {errors.account_type ??
+                                    'Cannot be changed after the account is added.'}
+                            </span>
+                        </div>
+                    )}
                 </div>
-                {data.is_bank_enabled && (
+
+                {switches && (
+                    <div className="sm:col-span-2">
+                        <SwitchField
+                            label="Bank transfer"
+                            hint="Customers can pay by NEFT / IMPS / RTGS to this account."
+                            checked={data.is_bank_enabled}
+                            onChange={(checked) =>
+                                setData('is_bank_enabled', checked)
+                            }
+                        />
+                    </div>
+                )}
+                {showBank && (
                     <>
                         <div className="sm:col-span-2">
                             {text(
@@ -223,17 +347,19 @@ export function AccountFormDialog({
                     </>
                 )}
 
-                <div className="sm:col-span-2">
-                    <SwitchField
-                        label="UPI"
-                        hint="Customers can pay to a UPI ID, including a QR code for the exact amount."
-                        checked={data.is_upi_enabled}
-                        onChange={(checked) =>
-                            setData('is_upi_enabled', checked)
-                        }
-                    />
-                </div>
-                {data.is_upi_enabled && (
+                {switches && (
+                    <div className="sm:col-span-2">
+                        <SwitchField
+                            label="UPI"
+                            hint="Customers can pay to a UPI ID, including a QR code for the exact amount."
+                            checked={data.is_upi_enabled}
+                            onChange={(checked) =>
+                                setData('is_upi_enabled', checked)
+                            }
+                        />
+                    </div>
+                )}
+                {showUpi && (
                     <>
                         {text('upi_id', 'UPI ID', {
                             autoComplete: 'off',

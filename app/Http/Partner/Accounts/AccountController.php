@@ -49,6 +49,7 @@ class AccountController extends Controller
                 'id' => $account->id,
                 'label' => $account->label,
                 'holder' => $account->account_holder_name,
+                'account_type' => $account->account_type->value,
                 'is_bank_enabled' => $account->is_bank_enabled,
                 'bank_name' => $account->bank_name,
                 'ifsc' => $account->ifsc,

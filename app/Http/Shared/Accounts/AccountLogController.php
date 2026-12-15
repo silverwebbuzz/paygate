@@ -51,7 +51,7 @@ class AccountLogController extends Controller
 
     /** Bank and UPI details a partner sees changes of. */
     private const DETAIL_FIELDS = [
-        'is_bank_enabled', 'account_holder_name', 'bank_name', 'ifsc', 'account_number', 'account_number_last4',
+        'account_type', 'is_bank_enabled', 'account_holder_name', 'bank_name', 'ifsc', 'account_number', 'account_number_last4',
         'is_upi_enabled', 'upi_display_name', 'upi_id', 'upi_id_last4', 'is_qr_enabled',
     ];
 

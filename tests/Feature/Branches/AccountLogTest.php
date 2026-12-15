@@ -30,10 +30,14 @@ class AccountLogTest extends TestCase
         $this->admin = User::factory()->admin()->withTwoFactor()->create(['name' => 'Ops Admin', 'username' => 'ops.admin']);
     }
 
-    private function activeAccount(string $label = 'HDFC current 1', string $accountNumber = '5010 0482 716640'): PaymentAccount
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function activeAccount(string $label = 'HDFC current 1', string $accountNumber = '5010 0482 716640', array $extra = []): PaymentAccount
     {
         $this->actingAs($this->owner)->post(route('branch.accounts.store'), [
             'label' => $label,
+            'account_type' => 'bank',
             'account_holder_name' => 'Ashan Ali Shaik',
             'is_bank_enabled' => true,
             'bank_name' => 'HDFC Bank',
@@ -45,6 +49,7 @@ class AccountLogTest extends TestCase
             'daily_amount_limit' => '200000',
             'daily_count_limit' => '-1',
             'max_open_sessions' => 5,
+            ...$extra,
         ])->assertSessionHasNoErrors();
 
         $account = PaymentAccount::query()->where('label', $label)->firstOrFail();
@@ -128,7 +133,8 @@ class AccountLogTest extends TestCase
 
     public function test_changing_the_upi_id_shows_before_and_now()
     {
-        $account = $this->activeAccount();
+        // Only a "Both" account has a UPI ID next to the bank (UX-81).
+        $account = $this->activeAccount(extra: ['account_type' => 'both', 'upi_id' => 'amar.first@ybl', 'upi_display_name' => 'Amar Enterprises']);
         $edit = fn (string $upi) => $this->actingAs($this->owner)->put(route('branch.accounts.update', $account), [
             'label' => 'HDFC current 1',
             'account_holder_name' => 'Ashan Ali Shaik',
@@ -152,7 +158,7 @@ class AccountLogTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('logs.total', 2)
                 ->where('logs.data.0.changes', fn ($changes) => collect($changes)->contains(fn ($change) => $change['field'] === 'UPI ID' && $change['before'] === 'amar.old@ybl' && $change['now'] === 'amar.new@ybl'))
-                ->where('logs.data.1.changes', fn ($changes) => collect($changes)->contains(fn ($change) => $change['field'] === 'UPI ID' && $change['before'] === '—' && $change['now'] === 'amar.old@ybl')));
+                ->where('logs.data.1.changes', fn ($changes) => collect($changes)->contains(fn ($change) => $change['field'] === 'UPI ID' && $change['before'] === 'amar.first@ybl' && $change['now'] === 'amar.old@ybl')));
     }
 
     public function test_filters_narrow_the_log()
@@ -227,7 +233,7 @@ class AccountLogTest extends TestCase
         $other = Branch::factory()->create(['deposit_min_amount' => 50000, 'deposit_max_amount' => 5000000]);
         $otherOwner = User::factory()->branch(SystemRoles::BRANCH_OWNER, $other)->withTwoFactor()->create();
         $this->actingAs($otherOwner)->post(route('branch.accounts.store'), [
-            'label' => 'Other', 'account_holder_name' => 'Other Holder', 'is_bank_enabled' => true, 'bank_name' => 'SBI',
+            'label' => 'Other', 'account_type' => 'bank', 'account_holder_name' => 'Other Holder', 'is_bank_enabled' => true, 'bank_name' => 'SBI',
             'ifsc' => 'SBIN0001203', 'account_number' => '11112222333344', 'is_upi_enabled' => false,
             'min_amount' => '500', 'max_amount' => '50000', 'daily_amount_limit' => '200000', 'daily_count_limit' => '-1', 'max_open_sessions' => 5,
         ])->assertSessionHasNoErrors();

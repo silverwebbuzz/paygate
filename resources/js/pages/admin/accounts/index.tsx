@@ -2,7 +2,10 @@ import { Head, Link, router } from '@inertiajs/react';
 import { History, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AccountActions } from '@/components/pg/account-actions';
-import { AccountFormDialog } from '@/components/pg/account-form-dialog';
+import {
+    AccountFormDialog,
+    accountTypeLabel,
+} from '@/components/pg/account-form-dialog';
 import type { AccountRow } from '@/components/pg/account-form-dialog';
 import { AccountTable } from '@/components/pg/account-table';
 import type { AccountVerification } from '@/components/pg/account-table';
@@ -362,6 +365,10 @@ function ReviewDialog({
         >
             <KeyValues
                 items={[
+                    {
+                        label: 'Type',
+                        value: accountTypeLabel(account.account_type),
+                    },
                     {
                         label: 'Bank',
                         value: account.is_bank_enabled

@@ -4,6 +4,7 @@ namespace App\Domain\PaymentAccount\Models;
 
 use App\Domain\Branch\Models\Branch;
 use App\Domain\PaymentAccount\Enums\AccountStatus;
+use App\Domain\PaymentAccount\Enums\AccountType;
 use App\Domain\PaymentAccount\Enums\AccountVerification;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property string $branch_id
+ * @property AccountType $account_type Only Bank / Only UPI / Both, locked once added (UX-81)
  * @property bool $is_bank_enabled
  * @property bool $is_upi_enabled
  * @property string $label
@@ -65,6 +67,7 @@ class PaymentAccount extends Model
     protected function casts(): array
     {
         return [
+            'account_type' => AccountType::class,
             'verification' => AccountVerification::class,
             'status' => AccountStatus::class,
             'account_number_encrypted' => 'encrypted',

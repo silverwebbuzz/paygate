@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { formatDateTime } from '@/lib/dates';
 import { formatLimit, formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { accountTypeLabel } from './account-form-dialog';
 import type { AccountRow } from './account-form-dialog';
 import { DataTable } from './data-table';
 import type { Column } from './data-table';
@@ -144,9 +145,7 @@ function compactColumns(
             header: 'Methods',
             cell: (a) => (
                 <div className="flex flex-wrap gap-1">
-                    <Method on={a.is_bank_enabled}>Bank</Method>
-                    <Method on={a.is_upi_enabled}>UPI</Method>
-                    <Method on={a.is_qr_enabled}>QR</Method>
+                    <Methods account={a} />
                 </div>
             ),
         },
@@ -303,9 +302,7 @@ function detailedColumns(
                         </div>
                     )}
                     <div className="mt-2 flex flex-wrap gap-1">
-                        <Method on={a.is_bank_enabled}>Bank</Method>
-                        <Method on={a.is_upi_enabled}>UPI</Method>
-                        <Method on={a.is_qr_enabled}>QR</Method>
+                        <Methods account={a} />
                     </div>
                 </div>
             ),
@@ -618,6 +615,26 @@ function Usage({ account }: { account: AccountRow }) {
                     : `${formatPaise(limit - used, 0)} remaining`}
             </div>
         </div>
+    );
+}
+
+/**
+ * The account's type (UX-81), then only the methods that type has: an
+ * "Only Bank" account shows no crossed-out UPI.
+ */
+function Methods({ account: a }: { account: AccountRow }) {
+    const bank = a.account_type !== 'upi';
+    const upi = a.account_type !== 'bank';
+
+    return (
+        <>
+            <span className="rounded-[5px] bg-inb px-1.5 py-px text-[11px] font-semibold text-in">
+                {accountTypeLabel(a.account_type)}
+            </span>
+            {bank && <Method on={a.is_bank_enabled}>Bank</Method>}
+            {upi && <Method on={a.is_upi_enabled}>UPI</Method>}
+            {upi && <Method on={a.is_qr_enabled}>QR</Method>}
+        </>
     );
 }
 
