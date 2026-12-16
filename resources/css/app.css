@@ -94,6 +94,9 @@
     --color-hdb: var(--pg-hdb);
     --color-rv: var(--pg-rv);
     --color-rvb: var(--pg-rvb);
+    /* "Both Bank and UPI" account type only (UX-81, client request 2026-12-16). */
+    --color-pu: var(--pg-pu);
+    --color-pub: var(--pg-pub);
     --color-nt: var(--pg-nt);
     --color-ntb: var(--pg-ntb);
     --color-nav: #240c33;
@@ -122,6 +125,8 @@
     --pg-hdb: #fff7ed;
     --pg-rv: #6d28d9;
     --pg-rvb: #f5f3ff;
+    --pg-pu: #7e22ce;
+    --pg-pub: #faf5ff;
     --pg-nt: #475569;
     --pg-ntb: #f1f5f9;
     /* Row padding: compact 9px / comfortable 13px */
@@ -189,6 +194,8 @@
     --pg-hdb: rgba(249, 115, 22, 0.13);
     --pg-rv: #a78bfa;
     --pg-rvb: rgba(139, 92, 246, 0.15);
+    --pg-pu: #c084fc;
+    --pg-pub: rgba(168, 85, 247, 0.15);
     --pg-nt: #a7b1c4;
     --pg-ntb: rgba(148, 163, 184, 0.12);
 }

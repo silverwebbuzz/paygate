@@ -78,7 +78,7 @@ export const ACCOUNT_TYPES: {
 
 /**
  * Each type box has its own colour border (client request 2026-12-16):
- * Only Bank blue, Only UPI green, Both amber. The chosen one is filled.
+ * Only Bank blue, Only UPI green, Both purple. The chosen one is filled.
  */
 const TYPE_COLOURS: Record<
     AccountType,
@@ -95,9 +95,9 @@ const TYPE_COLOURS: Record<
         radio: 'accent-ok',
     },
     both: {
-        box: 'border-wn/60 hover:border-wn',
-        chosen: 'border-wn bg-wnb ring-1 ring-wn',
-        radio: 'accent-wn',
+        box: 'border-pu/60 hover:border-pu',
+        chosen: 'border-pu bg-pub ring-1 ring-pu',
+        radio: 'accent-pu',
     },
 };
 

@@ -618,11 +618,11 @@ function Usage({ account }: { account: AccountRow }) {
     );
 }
 
-/** Same colours as the Type boxes in the add form: Bank blue, UPI green, Both amber. */
+/** Same colours as the Type boxes in the add form: Bank blue, UPI green, Both purple. */
 const TYPE_TAG: Record<AccountRow['account_type'], string> = {
     bank: 'border-in bg-inb text-in',
     upi: 'border-ok bg-okb text-ok',
-    both: 'border-wn bg-wnb text-wn',
+    both: 'border-pu bg-pub text-pu',
 };
 
 /**
