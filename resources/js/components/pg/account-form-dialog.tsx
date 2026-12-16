@@ -76,6 +76,31 @@ export const ACCOUNT_TYPES: {
     },
 ];
 
+/**
+ * Each type box has its own colour border (client request 2026-12-16):
+ * Only Bank blue, Only UPI green, Both amber. The chosen one is filled.
+ */
+const TYPE_COLOURS: Record<
+    AccountType,
+    { box: string; chosen: string; radio: string }
+> = {
+    bank: {
+        box: 'border-in/60 hover:border-in',
+        chosen: 'border-in bg-inb ring-1 ring-in',
+        radio: 'accent-in',
+    },
+    upi: {
+        box: 'border-ok/60 hover:border-ok',
+        chosen: 'border-ok bg-okb ring-1 ring-ok',
+        radio: 'accent-ok',
+    },
+    both: {
+        box: 'border-wn/60 hover:border-wn',
+        chosen: 'border-wn bg-wnb ring-1 ring-wn',
+        radio: 'accent-wn',
+    },
+};
+
 export const accountTypeLabel = (type: AccountType) =>
     ACCOUNT_TYPES.find((option) => option.value === type)?.label ?? type;
 
@@ -254,10 +279,12 @@ export function AccountFormDialog({
                                     <label
                                         key={option.value}
                                         className={cn(
-                                            'flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2',
+                                            'flex cursor-pointer items-start gap-2 rounded-lg border-2 px-3 py-2',
                                             type === option.value
-                                                ? 'border-brand bg-brand/5'
-                                                : 'border-ln hover:border-tx3',
+                                                ? TYPE_COLOURS[option.value]
+                                                      .chosen
+                                                : TYPE_COLOURS[option.value]
+                                                      .box,
                                         )}
                                     >
                                         <input
@@ -272,7 +299,11 @@ export function AccountFormDialog({
                                                     option.value,
                                                 )
                                             }
-                                            className="accent-brand mt-0.5"
+                                            className={cn(
+                                                'mt-0.5',
+                                                TYPE_COLOURS[option.value]
+                                                    .radio,
+                                            )}
                                         />
                                         <span>
                                             <span className="block text-sm font-medium">

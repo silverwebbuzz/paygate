@@ -618,6 +618,13 @@ function Usage({ account }: { account: AccountRow }) {
     );
 }
 
+/** Same colours as the Type boxes in the add form: Bank blue, UPI green, Both amber. */
+const TYPE_TAG: Record<AccountRow['account_type'], string> = {
+    bank: 'border-in bg-inb text-in',
+    upi: 'border-ok bg-okb text-ok',
+    both: 'border-wn bg-wnb text-wn',
+};
+
 /**
  * The account's type (UX-81), then only the methods that type has: an
  * "Only Bank" account shows no crossed-out UPI.
@@ -628,7 +635,12 @@ function Methods({ account: a }: { account: AccountRow }) {
 
     return (
         <>
-            <span className="rounded-[5px] bg-inb px-1.5 py-px text-[11px] font-semibold text-in">
+            <span
+                className={cn(
+                    'rounded-[5px] border px-1.5 py-px text-[11px] font-semibold',
+                    TYPE_TAG[a.account_type],
+                )}
+            >
                 {accountTypeLabel(a.account_type)}
             </span>
             {bank && <Method on={a.is_bank_enabled}>Bank</Method>}
