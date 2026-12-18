@@ -8,18 +8,23 @@ import {
     Check,
     CheckCircle2,
     ChevronDown,
+    Code2,
+    Eye,
     Download,
     FileSpreadsheet,
     Fingerprint,
+    History,
+    KeyRound,
     Landmark,
     Link2,
+    LockKeyhole,
     Menu,
     Percent,
     QrCode,
     Route as RouteIcon,
     ShieldCheck,
-    Smartphone,
     Store,
+    Timer,
     Users,
     Wallet,
     X,
@@ -38,9 +43,11 @@ import {
     PartnerReportArt,
     PayInArt,
     PaymentLinkArt,
+    PaymentLinksArt,
     PayOutArt,
     ReportsArt,
     RoutingArt,
+    SecurityArt,
     UtrArt,
 } from '@/components/home/illustrations';
 
@@ -54,8 +61,10 @@ const GRADIENT = 'bg-linear-135 from-[#e0287d] via-[#8e2479] to-[#3e1264]';
 
 const NAV = [
     { href: '#features', label: 'Features' },
+    { href: '#payment-links', label: 'Payment links' },
     { href: '#how', label: 'How it works' },
     { href: '#reports', label: 'Reports' },
+    { href: '#security', label: 'Security' },
     { href: '#developers', label: 'Developers' },
     { href: '#faq', label: 'FAQ' },
 ];
@@ -65,7 +74,7 @@ const FEATURES = [
         icon: Wallet,
         title: 'Pay-in',
         art: PayInArt,
-        text: 'Customers pay by UPI, QR code or bank transfer on a clean checkout page. Every payment is matched to its order.',
+        text: 'Customers pay by UPI & QR code or by bank transfer on a clean checkout page. Every payment is matched to its order.',
     },
     {
         icon: Banknote,
@@ -131,7 +140,7 @@ const STEPS = [
         n: '02',
         title: 'Customer pays',
         art: CustomerPaysArt,
-        text: 'They open the checkout and pay by UPI, QR code or bank transfer.',
+        text: 'They open the checkout and pay by UPI & QR code or by bank transfer.',
     },
     {
         n: '03',
@@ -190,17 +199,68 @@ const REPORT_EXTRAS = [
     },
 ];
 
+const LINK_POINTS = [
+    'Deposit link: customer name, mobile (optional) and amount, then copy and share',
+    'Withdrawal link: the customer adds their bank account or UPI ID to get paid',
+    'Each link works once and closes after a set time',
+    'See every link in My links: Not used yet, In progress, Paid, Expired or Cancelled',
+    'Cancel a link that is not used yet',
+];
+
 const SECURITY = [
-    { icon: Fingerprint, text: 'Two-factor login for every portal' },
-    { icon: BadgeCheck, text: 'Signed webhooks and secret API keys' },
+    {
+        icon: Fingerprint,
+        title: 'Two-step login',
+        text: 'Login can ask for a 6-digit code from an authenticator app, not just a password.',
+    },
+    {
+        icon: Users,
+        title: 'Roles & permissions',
+        text: 'Each person gets only the pages and actions their role allows.',
+    },
+    {
+        icon: Eye,
+        title: 'Own data only',
+        text: 'A partner sees only their own data, and a branch only its own.',
+    },
+    {
+        icon: LockKeyhole,
+        title: 'Encrypted bank details',
+        text: 'Account numbers, UPI IDs and API secrets are stored encrypted.',
+    },
+    {
+        icon: BadgeCheck,
+        title: 'Signed API calls',
+        text: 'Every API request and webhook is signed, so it can’t be faked or changed.',
+    },
+    {
+        icon: ShieldCheck,
+        title: 'IP allow-list',
+        text: 'API calls are accepted only from the server addresses a partner adds.',
+    },
+    {
+        icon: Timer,
+        title: 'Links that expire',
+        text: 'Payment pages close after a set time, and each link works only once.',
+    },
+    {
+        icon: History,
+        title: 'Full activity log',
+        text: 'Every important change is recorded: who did it, when and what changed.',
+    },
+];
+
+const API_POINTS = [
+    { icon: KeyRound, text: 'Secret API keys, separate for sandbox and live' },
+    { icon: BadgeCheck, text: 'Signed requests and signed webhooks' },
     { icon: ShieldCheck, text: 'IP allow-list for API access' },
-    { icon: Users, text: 'Roles, permissions and a full activity log' },
+    { icon: Code2, text: 'Status check and balance calls' },
 ];
 
 const FAQS = [
     {
         q: 'Which payment methods are supported?',
-        a: 'UPI, QR code and bank transfer, all in Indian rupees.',
+        a: 'Two ways: UPI & QR code, and bank transfer. All in Indian rupees.',
     },
     {
         q: 'Do I need a website?',
@@ -249,7 +309,7 @@ export default function Home() {
                             <Logo />
                         </a>
 
-                        <nav className="hidden items-center gap-5 text-[15px] text-[#3d2f52] md:flex lg:gap-9">
+                        <nav className="hidden items-center gap-6 text-[15px] text-[#3d2f52] lg:flex xl:gap-8">
                             {NAV.map((item) => (
                                 <a
                                     key={item.href}
@@ -273,7 +333,7 @@ export default function Home() {
                                     menuOpen ? 'Close menu' : 'Open menu'
                                 }
                                 onClick={() => setMenuOpen((open) => !open)}
-                                className="grid size-10 place-items-center rounded-lg text-[#3d2f52] md:hidden"
+                                className="grid size-10 place-items-center rounded-lg text-[#3d2f52] lg:hidden"
                             >
                                 {menuOpen ? (
                                     <X className="size-6" />
@@ -285,7 +345,7 @@ export default function Home() {
                     </header>
 
                     {menuOpen && (
-                        <div className="relative z-10 mx-4 mb-4 rounded-2xl bg-white p-4 shadow-xl shadow-[#3e1264]/10 md:hidden">
+                        <div className="relative z-10 mx-4 mb-4 rounded-2xl bg-white p-4 shadow-xl shadow-[#3e1264]/10 lg:hidden">
                             {NAV.map((item) => (
                                 <a
                                     key={item.href}
@@ -317,8 +377,8 @@ export default function Home() {
                                 </span>
                             </h1>
                             <p className="mt-6 max-w-[500px] text-[18px] leading-relaxed text-[#5b4d6e]">
-                                Accept UPI, QR and bank transfer payments, send
-                                payouts, and track every rupee across your
+                                Accept UPI & QR code and bank transfer payments,
+                                send payouts, and track every rupee across your
                                 partners and branches in one place.
                             </p>
                             <div className="mt-9 flex flex-wrap items-center gap-6">
@@ -336,10 +396,8 @@ export default function Home() {
                             </div>
                             <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-3 text-[14px] font-semibold text-[#7a6b8c]">
                                 <span className="flex items-center gap-2">
-                                    <Smartphone className="size-4" /> UPI
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <QrCode className="size-4" /> QR code
+                                    <QrCode className="size-4" /> UPI &amp; QR
+                                    code
                                 </span>
                                 <span className="flex items-center gap-2">
                                     <Landmark className="size-4" /> Bank
@@ -386,6 +444,38 @@ export default function Home() {
                                 </div>
                             ),
                         )}
+                    </div>
+                </section>
+
+                {/* ---------- Payment links (offline partners) ---------- */}
+                <section
+                    id="payment-links"
+                    className="mx-auto w-full max-w-[1180px] scroll-mt-6 px-4 pb-24 sm:px-6"
+                >
+                    <div className="grid items-center gap-12 rounded-3xl bg-linear-to-br from-[#fff3f9] via-[#fbeef8] to-[#f1e6fb] px-6 py-14 sm:px-12 lg:grid-cols-2">
+                        <div>
+                            <Tag>For partners without a website</Tag>
+                            <h2 className="mt-5 text-[clamp(30px,4vw,44px)] leading-tight font-semibold tracking-[-.03em]">
+                                No website? Collect and pay with a link
+                            </h2>
+                            <p className="mt-5 max-w-[500px] text-[17px] leading-relaxed text-[#5b4d6e]">
+                                Offline partners make a payment link in their
+                                portal and share it on WhatsApp or any chat app.
+                                No API and no coding needed.
+                            </p>
+                            <ul className="mt-7 grid gap-3 text-[15px] text-[#3d2f52]">
+                                {LINK_POINTS.map((point) => (
+                                    <li
+                                        key={point}
+                                        className="flex items-start gap-2.5"
+                                    >
+                                        <Check className="mt-1 size-4 shrink-0 text-[#16a34a]" />
+                                        {point}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                        <PaymentLinksArt />
                     </div>
                 </section>
 
@@ -521,6 +611,48 @@ export default function Home() {
                     </div>
                 </section>
 
+                {/* ---------- Security ---------- */}
+                <section
+                    id="security"
+                    className="mx-auto w-full max-w-[1180px] scroll-mt-6 px-4 py-24 sm:px-6"
+                >
+                    <div className="grid items-center gap-14 lg:grid-cols-[.8fr_1.2fr]">
+                        <div>
+                            <Tag>Security</Tag>
+                            <h2 className="mt-5 text-[clamp(30px,4vw,44px)] leading-tight font-semibold tracking-[-.03em]">
+                                Your money and data, kept safe
+                            </h2>
+                            <p className="mt-5 max-w-[440px] text-[17px] leading-relaxed text-[#5b4d6e]">
+                                Security is built into every step, from login to
+                                the last payout.
+                            </p>
+                            <div className="mt-12 mb-6">
+                                <SecurityArt />
+                            </div>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            {SECURITY.map(({ icon: Icon, title, text }) => (
+                                <div
+                                    key={title}
+                                    className="rounded-2xl border border-[#efe4f3] bg-white p-5 transition-shadow hover:shadow-xl hover:shadow-[#8e2479]/10"
+                                >
+                                    <span
+                                        className={`grid size-9 place-items-center rounded-lg text-white ${GRADIENT}`}
+                                    >
+                                        <Icon className="size-4.5" />
+                                    </span>
+                                    <h3 className="mt-3 text-[16px] font-semibold tracking-tight">
+                                        {title}
+                                    </h3>
+                                    <p className="mt-1 text-[14px] leading-relaxed text-[#5b4d6e]">
+                                        {text}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
                 {/* ---------- Developers ---------- */}
                 <section
                     id="developers"
@@ -539,7 +671,7 @@ export default function Home() {
                                 live keys.
                             </p>
                             <ul className="mt-8 grid gap-3 text-[15px] text-[#e9e0f2]">
-                                {SECURITY.map(({ icon: Icon, text }) => (
+                                {API_POINTS.map(({ icon: Icon, text }) => (
                                     <li
                                         key={text}
                                         className="flex items-center gap-3"
@@ -775,8 +907,11 @@ function HeroArt() {
 
                 <div className="mt-6 grid gap-2.5">
                     {[
-                        { icon: Smartphone, label: 'UPI', active: true },
-                        { icon: QrCode, label: 'Scan QR code', active: false },
+                        {
+                            icon: QrCode,
+                            label: 'UPI & QR code',
+                            active: true,
+                        },
                         {
                             icon: Landmark,
                             label: 'Bank transfer',

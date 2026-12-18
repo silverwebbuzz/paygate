@@ -106,10 +106,11 @@ export function PayInArt() {
                 </div>
                 <div className="mt-2 grid gap-1">
                     <div className="flex items-center gap-1 rounded-md border border-[#e0287d] bg-[#fff5fa] px-1.5 py-1 text-[8px] font-medium">
-                        <Smartphone className="size-2.5 text-[#e0287d]" /> UPI
+                        <QrCode className="size-2.5 text-[#e0287d]" /> UPI &amp;
+                        QR
                     </div>
                     <div className="flex items-center gap-1 rounded-md border border-[#efe4f3] px-1.5 py-1 text-[8px]">
-                        <QrCode className="size-2.5 text-[#9d8fb0]" /> QR
+                        <Landmark className="size-2.5 text-[#9d8fb0]" /> Bank
                     </div>
                 </div>
                 <div
@@ -546,6 +547,9 @@ function ReportTable({
                 <span className="text-right">{total.amount}</span>
                 <span className="text-right">{total.commission}</span>
             </div>
+            <p className="mt-2 text-center text-[9px] text-[#9d8fb0] italic">
+                These are testing figures only.
+            </p>
         </Card>
     );
 }
@@ -621,6 +625,132 @@ export function HelpArt() {
                     <Check className="size-3.5" /> Answered
                 </div>
             </div>
+        </div>
+    );
+}
+
+/* ---------------- Payment links (offline partners) ---------------- */
+
+/** An offline partner makes a link, then sees it in "My links". */
+export function PaymentLinksArt() {
+    const links = [
+        { name: 'Ravi K.', amount: '₹1,500', label: 'Paid', tone: 'green' },
+        {
+            name: 'Neha S.',
+            amount: '₹800',
+            label: 'Not used yet',
+            tone: 'pink',
+        },
+        { name: 'Amit P.', amount: '₹2,000', label: 'Expired', tone: 'amber' },
+    ] as const;
+
+    return (
+        <div aria-hidden className="relative mx-auto w-full max-w-[460px]">
+            <div
+                className={`absolute -inset-6 rounded-[40px] opacity-20 blur-3xl ${GRAD}`}
+            />
+            <Card className="relative p-5">
+                <div className="flex items-center gap-2">
+                    <Link2 className="size-4 text-[#e0287d]" />
+                    <span className="text-[13px] font-semibold">
+                        Payment Links
+                    </span>
+                </div>
+                <div className="mt-3 inline-flex rounded-lg bg-[#faf6fc] p-1 text-[11px] font-semibold">
+                    <span className="rounded-md bg-white px-3 py-1 text-[#b0246e] shadow-sm">
+                        Deposit
+                    </span>
+                    <span className="px-3 py-1 text-[#7a6b8c]">Withdrawal</span>
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    {[
+                        ['Customer name', 'Ravi K.'],
+                        ['Mobile (optional)', '98•••••210'],
+                        ['Amount', '₹1,500'],
+                    ].map(([label, value]) => (
+                        <div key={label}>
+                            <div className="text-[9px] text-[#7a6b8c]">
+                                {label}
+                            </div>
+                            <div className="mt-0.5 rounded-md border border-[#efe4f3] px-2 py-1.5 text-[11px] font-medium">
+                                {value}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-[#e0287d]/50 bg-[#fff5fa] px-3 py-2">
+                    <Link2 className="size-3.5 shrink-0 text-[#e0287d]" />
+                    <span className="truncate font-mono text-[10px] text-[#5b4d6e]">
+                        Link PL7X2K9Q ready to share
+                    </span>
+                    <span
+                        className={`ml-auto shrink-0 rounded-md px-2.5 py-1 text-[10px] font-semibold text-white ${GRAD}`}
+                    >
+                        Copy link
+                    </span>
+                </div>
+
+                <div className="mt-4 text-[11px] font-semibold">My links</div>
+                <div className="mt-1.5 grid gap-1.5">
+                    {links.map((link) => (
+                        <div
+                            key={link.name}
+                            className="flex items-center gap-2 rounded-lg bg-[#faf6fc] px-3 py-1.5 text-[11px]"
+                        >
+                            <span className="text-[#5b4d6e]">{link.name}</span>
+                            <span className="ml-auto font-semibold">
+                                {link.amount}
+                            </span>
+                            <Pill tone={link.tone}>{link.label}</Pill>
+                        </div>
+                    ))}
+                </div>
+            </Card>
+        </div>
+    );
+}
+
+/* ---------------- Security ---------------- */
+
+/** The two-step login box, with a "verified" note. */
+export function SecurityArt() {
+    return (
+        <div aria-hidden className="relative mx-auto w-full max-w-[340px]">
+            <div
+                className={`absolute -inset-6 rounded-[40px] opacity-20 blur-3xl ${GRAD}`}
+            />
+            <Card className="relative p-6 text-center">
+                <span
+                    className={`mx-auto grid size-12 place-items-center rounded-2xl text-white shadow-lg shadow-[#e0287d]/30 ${GRAD}`}
+                >
+                    <ShieldCheck className="size-6" />
+                </span>
+                <div className="mt-3 text-[14px] font-semibold">
+                    Two-step login
+                </div>
+                <div className="mt-1 text-[11px] text-[#7a6b8c]">
+                    Enter the 6-digit code from your app
+                </div>
+                <div className="mt-4 flex justify-center gap-1.5">
+                    {['4', '8', '2', '9', '1', '6'].map((digit, i) => (
+                        <span
+                            key={i}
+                            className="grid h-10 w-8 place-items-center rounded-lg border border-[#e0287d]/40 bg-[#fff5fa] text-[15px] font-semibold"
+                        >
+                            {digit}
+                        </span>
+                    ))}
+                </div>
+                <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#16a34a]">
+                    <Check className="size-3.5" /> Verified
+                </div>
+            </Card>
+            <Card className="absolute -right-3 -bottom-6 flex items-center gap-2 px-3 py-2 sm:-right-8">
+                <KeyRound className="size-4 text-[#8e2479]" />
+                <span className="text-[10px] text-[#5b4d6e]">
+                    Bank details stored encrypted
+                </span>
+            </Card>
         </div>
     );
 }
