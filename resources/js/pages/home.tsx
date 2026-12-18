@@ -21,6 +21,22 @@ import {
     X,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    AdminArt,
+    ArtFrame,
+    BranchArt,
+    ConfirmedArt,
+    CreateArt,
+    CustomerPaysArt,
+    HelpArt,
+    PartnerArt,
+    PayInArt,
+    PaymentLinkArt,
+    PayOutArt,
+    ReportsArt,
+    RoutingArt,
+    UtrArt,
+} from '@/components/home/illustrations';
 
 /**
  * Public home page at "/" (a27pay.com). One page, light only, brand gradient.
@@ -41,31 +57,37 @@ const FEATURES = [
     {
         icon: Wallet,
         title: 'Pay-in',
+        art: PayInArt,
         text: 'Customers pay by UPI, QR code or bank transfer on a clean checkout page. Every payment is matched to its order.',
     },
     {
         icon: Banknote,
         title: 'Pay-out',
+        art: PayOutArt,
         text: 'Send withdrawals to your customers’ bank accounts and track each one until it is paid.',
     },
     {
         icon: Link2,
         title: 'Payment links',
+        art: PaymentLinkArt,
         text: 'No website? Create a payment link for any amount and share it on WhatsApp or any chat app.',
     },
     {
         icon: RouteIcon,
         title: 'Smart account routing',
+        art: RoutingArt,
         text: 'Payments are spread across your active bank and UPI accounts automatically, within each account’s limits.',
     },
     {
         icon: FileSpreadsheet,
         title: 'UTR matching',
+        art: UtrArt,
         text: 'Upload bank statements and payments are matched by UTR. Nothing is missed, nothing is counted twice.',
     },
     {
         icon: Landmark,
         title: 'Settlements & reports',
+        art: ReportsArt,
         text: 'Clear balances, settlements and reports for every partner and branch. Export when you need it.',
     },
 ];
@@ -74,16 +96,19 @@ const PORTALS = [
     {
         icon: ShieldCheck,
         title: 'Admin',
+        art: AdminArt,
         text: 'See everything live. Manage partners, branches, accounts, limits and settlements from one place.',
     },
     {
         icon: Store,
         title: 'Partners',
+        art: PartnerArt,
         text: 'Your merchants see their own pay-ins, pay-outs, balance and reports. API keys and webhooks included.',
     },
     {
         icon: Building2,
         title: 'Branches',
+        art: BranchArt,
         text: 'Branch teams handle their bank and UPI accounts, confirm payments and process payouts.',
     },
 ];
@@ -92,16 +117,19 @@ const STEPS = [
     {
         n: '01',
         title: 'Create the payment',
+        art: CreateArt,
         text: 'Your website or app calls our API, or you make a payment link for a fixed amount.',
     },
     {
         n: '02',
         title: 'Customer pays',
+        art: CustomerPaysArt,
         text: 'They open the checkout and pay by UPI, QR code or bank transfer.',
     },
     {
         n: '03',
         title: 'You get confirmed',
+        art: ConfirmedArt,
         text: 'We confirm the payment, send a signed webhook to your system and update your dashboard.',
     },
 ];
@@ -275,24 +303,29 @@ export default function Home() {
                         text="One platform for pay-ins, pay-outs and the bookkeeping behind them."
                     />
                     <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                        {FEATURES.map(({ icon: Icon, title, text }) => (
-                            <div
-                                key={title}
-                                className="rounded-2xl border border-[#efe4f3] bg-white p-7 transition-shadow hover:shadow-xl hover:shadow-[#8e2479]/10"
-                            >
+                        {FEATURES.map(
+                            ({ icon: Icon, art: Art, title, text }) => (
                                 <div
-                                    className={`grid size-12 place-items-center rounded-xl text-white ${GRADIENT}`}
+                                    key={title}
+                                    className="rounded-2xl border border-[#efe4f3] bg-white p-3 pb-7 transition-shadow hover:shadow-xl hover:shadow-[#8e2479]/10"
                                 >
-                                    <Icon className="size-6" />
+                                    <ArtFrame>
+                                        <Art />
+                                    </ArtFrame>
+                                    <h3 className="mt-6 flex items-center gap-2.5 px-4 text-[19px] font-semibold tracking-tight">
+                                        <span
+                                            className={`grid size-8 place-items-center rounded-lg text-white ${GRADIENT}`}
+                                        >
+                                            <Icon className="size-4" />
+                                        </span>
+                                        {title}
+                                    </h3>
+                                    <p className="mt-2 px-4 text-[15px] leading-relaxed text-[#5b4d6e]">
+                                        {text}
+                                    </p>
                                 </div>
-                                <h3 className="mt-5 text-[19px] font-semibold tracking-tight">
-                                    {title}
-                                </h3>
-                                <p className="mt-2 text-[15px] leading-relaxed text-[#5b4d6e]">
-                                    {text}
-                                </p>
-                            </div>
-                        ))}
+                            ),
+                        )}
                     </div>
                 </section>
 
@@ -305,20 +338,25 @@ export default function Home() {
                             text="Each person signs in once and lands in their own portal, seeing only what they need."
                         />
                         <div className="mt-14 grid gap-5 md:grid-cols-3">
-                            {PORTALS.map(({ icon: Icon, title, text }) => (
-                                <div
-                                    key={title}
-                                    className="rounded-2xl bg-white p-7 shadow-sm shadow-[#3e1264]/5"
-                                >
-                                    <Icon className="size-7 text-[#e0287d]" />
-                                    <h3 className="mt-4 text-[19px] font-semibold tracking-tight">
-                                        {title}
-                                    </h3>
-                                    <p className="mt-2 text-[15px] leading-relaxed text-[#5b4d6e]">
-                                        {text}
-                                    </p>
-                                </div>
-                            ))}
+                            {PORTALS.map(
+                                ({ icon: Icon, art: Art, title, text }) => (
+                                    <div
+                                        key={title}
+                                        className="rounded-2xl bg-white p-3 pb-7 shadow-sm shadow-[#3e1264]/5"
+                                    >
+                                        <ArtFrame>
+                                            <Art />
+                                        </ArtFrame>
+                                        <h3 className="mt-6 flex items-center gap-2.5 px-4 text-[19px] font-semibold tracking-tight">
+                                            <Icon className="size-6 text-[#e0287d]" />
+                                            {title}
+                                        </h3>
+                                        <p className="mt-2 px-4 text-[15px] leading-relaxed text-[#5b4d6e]">
+                                            {text}
+                                        </p>
+                                    </div>
+                                ),
+                            )}
                         </div>
                     </div>
                 </section>
@@ -334,10 +372,10 @@ export default function Home() {
                     />
                     <div className="mt-14 grid gap-10 md:grid-cols-3">
                         {STEPS.map((step) => (
-                            <div
-                                key={step.n}
-                                className="border-t-2 border-[#f3d7e8] pt-6"
-                            >
+                            <div key={step.n}>
+                                <ArtFrame className="mb-6">
+                                    <step.art />
+                                </ArtFrame>
                                 <span className="bg-linear-to-r from-[#e0287d] to-[#6a1c8f] bg-clip-text text-[40px] font-semibold tracking-tight text-transparent">
                                     {step.n}
                                 </span>
@@ -437,21 +475,24 @@ export default function Home() {
                 {/* ---------- FAQ ---------- */}
                 <section
                     id="faq"
-                    className="mx-auto w-full max-w-[860px] scroll-mt-6 px-4 py-24 sm:px-6"
+                    className="mx-auto w-full max-w-[1180px] scroll-mt-6 px-4 py-24 sm:px-6"
                 >
                     <SectionHead tag="FAQ" title="Common questions" />
-                    <div className="mt-12 divide-y divide-[#efe4f3] border-y border-[#efe4f3]">
-                        {FAQS.map((item) => (
-                            <details key={item.q} className="group py-5">
-                                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
-                                    {item.q}
-                                    <ChevronDown className="size-5 shrink-0 text-[#8e2479] transition-transform group-open:rotate-180" />
-                                </summary>
-                                <p className="mt-3 text-[15px] leading-relaxed text-[#5b4d6e]">
-                                    {item.a}
-                                </p>
-                            </details>
-                        ))}
+                    <div className="mt-12 grid items-center gap-12 lg:grid-cols-[.8fr_1.2fr]">
+                        <HelpArt />
+                        <div className="divide-y divide-[#efe4f3] border-y border-[#efe4f3]">
+                            {FAQS.map((item) => (
+                                <details key={item.q} className="group py-5">
+                                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
+                                        {item.q}
+                                        <ChevronDown className="size-5 shrink-0 text-[#8e2479] transition-transform group-open:rotate-180" />
+                                    </summary>
+                                    <p className="mt-3 text-[15px] leading-relaxed text-[#5b4d6e]">
+                                        {item.a}
+                                    </p>
+                                </details>
+                            ))}
+                        </div>
                     </div>
                 </section>
 
