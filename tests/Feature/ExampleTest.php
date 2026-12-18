@@ -9,8 +9,10 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_home_redirects_to_the_dashboard()
+    public function test_home_page_is_public()
     {
-        $this->get(route('home'))->assertRedirect('/dashboard');
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('home'));
     }
 }

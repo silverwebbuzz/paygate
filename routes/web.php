@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Route;
 | then lands in its own portal (/admin, /partner, /branch).
 */
 
-Route::redirect('/', '/dashboard')->name('home');
+// Public home page (a27pay.com). Its Login button opens /login.
+Route::inertia('/', 'home')->name('home');
 
 // Published content pages (terms, privacy, help): public.
 Route::get('legal/{slug}', [LegalPageController::class, 'show'])->name('legal.show');

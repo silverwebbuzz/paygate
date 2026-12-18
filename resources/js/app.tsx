@@ -14,8 +14,10 @@ void createInertiaApp({
         switch (true) {
             case name.startsWith('auth/'):
                 return AuthLayout;
-            case name.startsWith('checkout/') || name.startsWith('legal/'):
-                return null; // the payer page and public pages draw their own frame
+            case name === 'home' ||
+                name.startsWith('checkout/') ||
+                name.startsWith('legal/'):
+                return null; // the home page, payer page and public pages draw their own frame
             case name.startsWith('settings/'):
                 return [PortalLayout, SettingsLayout];
             default:
