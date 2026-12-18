@@ -4,13 +4,17 @@ import {
     BadgeCheck,
     Banknote,
     Building2,
+    CalendarRange,
+    Check,
     CheckCircle2,
     ChevronDown,
+    Download,
     FileSpreadsheet,
     Fingerprint,
     Landmark,
     Link2,
     Menu,
+    Percent,
     QrCode,
     Route as RouteIcon,
     ShieldCheck,
@@ -25,11 +29,13 @@ import {
     AdminArt,
     ArtFrame,
     BranchArt,
+    BranchReportArt,
     ConfirmedArt,
     CreateArt,
     CustomerPaysArt,
     HelpArt,
     PartnerArt,
+    PartnerReportArt,
     PayInArt,
     PaymentLinkArt,
     PayOutArt,
@@ -49,6 +55,7 @@ const GRADIENT = 'bg-linear-135 from-[#e0287d] via-[#8e2479] to-[#3e1264]';
 const NAV = [
     { href: '#features', label: 'Features' },
     { href: '#how', label: 'How it works' },
+    { href: '#reports', label: 'Reports' },
     { href: '#developers', label: 'Developers' },
     { href: '#faq', label: 'FAQ' },
 ];
@@ -134,6 +141,55 @@ const STEPS = [
     },
 ];
 
+/** What the Admin Reports page offers (App\Domain\Reporting\ReportCatalog). */
+const REPORTS = [
+    {
+        icon: Store,
+        title: 'Partner reports',
+        art: PartnerReportArt,
+        text: 'See how much each partner collects and withdraws, and what they pay in fees.',
+        points: [
+            'Deposits and withdrawals for each partner',
+            'Fee rate and total fees charged',
+            'Current balance of every partner',
+        ],
+    },
+    {
+        icon: Building2,
+        title: 'Branch reports',
+        art: BranchReportArt,
+        text: 'Compare your branches and see the money each one handles and earns.',
+        points: [
+            'Deposits received and payouts paid by each branch',
+            'Commission rate and commission earned',
+            'Current position of every branch',
+        ],
+    },
+];
+
+const REPORT_EXTRAS = [
+    {
+        icon: Percent,
+        title: 'Commission report',
+        text: 'Daily volume, fees and commission.',
+    },
+    {
+        icon: Landmark,
+        title: 'Settlement report',
+        text: 'What was due and what was paid.',
+    },
+    {
+        icon: CalendarRange,
+        title: 'Any date range',
+        text: 'Today, this month or your own dates.',
+    },
+    {
+        icon: Download,
+        title: 'Excel and CSV',
+        text: 'Download any report as a file.',
+    },
+];
+
 const SECURITY = [
     { icon: Fingerprint, text: 'Two-factor login for every portal' },
     { icon: BadgeCheck, text: 'Signed webhooks and secret API keys' },
@@ -157,6 +213,10 @@ const FAQS = [
     {
         q: 'Can I test before going live?',
         a: 'Yes. You get a sandbox with test keys, so you can try everything without real money.',
+    },
+    {
+        q: 'Can I see reports for each partner and branch?',
+        a: 'Yes. Admins can open reports for every partner and branch, choose the dates, and download them in Excel or CSV.',
     },
     {
         q: 'How do I get an account?',
@@ -189,7 +249,7 @@ export default function Home() {
                             <Logo />
                         </a>
 
-                        <nav className="hidden items-center gap-9 text-[15px] text-[#3d2f52] md:flex">
+                        <nav className="hidden items-center gap-5 text-[15px] text-[#3d2f52] md:flex lg:gap-9">
                             {NAV.map((item) => (
                                 <a
                                     key={item.href}
@@ -387,6 +447,77 @@ export default function Home() {
                                 </p>
                             </div>
                         ))}
+                    </div>
+                </section>
+
+                {/* ---------- Reports ---------- */}
+                <section id="reports" className="scroll-mt-6 bg-[#faf6fc]">
+                    <div className="mx-auto w-full max-w-[1180px] px-4 py-24 sm:px-6">
+                        <SectionHead
+                            tag="Reports"
+                            title="Know how every partner and branch is doing"
+                            text="Admins get clear reports on deposits, withdrawals, commission and balances, without any manual work."
+                        />
+                        <div className="mt-14 grid gap-5 lg:grid-cols-2">
+                            {REPORTS.map(
+                                ({
+                                    icon: Icon,
+                                    art: Art,
+                                    title,
+                                    text,
+                                    points,
+                                }) => (
+                                    <div
+                                        key={title}
+                                        className="rounded-2xl bg-white p-3 pb-7 shadow-sm shadow-[#3e1264]/5"
+                                    >
+                                        <ArtFrame className="h-60">
+                                            <Art />
+                                        </ArtFrame>
+                                        <h3 className="mt-6 flex items-center gap-2.5 px-4 text-[19px] font-semibold tracking-tight">
+                                            <Icon className="size-6 text-[#e0287d]" />
+                                            {title}
+                                        </h3>
+                                        <p className="mt-2 px-4 text-[15px] leading-relaxed text-[#5b4d6e]">
+                                            {text}
+                                        </p>
+                                        <ul className="mt-4 grid gap-2.5 px-4 text-[15px] text-[#3d2f52]">
+                                            {points.map((point) => (
+                                                <li
+                                                    key={point}
+                                                    className="flex items-start gap-2.5"
+                                                >
+                                                    <Check className="mt-1 size-4 shrink-0 text-[#16a34a]" />
+                                                    {point}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ),
+                            )}
+                        </div>
+                        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                            {REPORT_EXTRAS.map(
+                                ({ icon: Icon, title, text }) => (
+                                    <div
+                                        key={title}
+                                        className="rounded-2xl bg-white p-6 shadow-sm shadow-[#3e1264]/5"
+                                    >
+                                        <span
+                                            className={`grid size-9 place-items-center rounded-lg text-white ${GRADIENT}`}
+                                        >
+                                            <Icon className="size-4.5" />
+                                        </span>
+                                        <h3 className="mt-4 text-[16px] font-semibold tracking-tight">
+                                            {title}
+                                        </h3>
+                                        <p className="mt-1 text-[14px] leading-relaxed text-[#5b4d6e]">
+                                            {text}
+                                        </p>
+                                    </div>
+                                ),
+                            )}
+                        </div>
                     </div>
                 </section>
 

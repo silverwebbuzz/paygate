@@ -13,8 +13,10 @@ import {
     QrCode,
     ShieldCheck,
     Smartphone,
+    Store,
     Webhook,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /**
@@ -482,6 +484,109 @@ export function ConfirmedArt() {
                 </span>
             </Card>
         </div>
+    );
+}
+
+/* ---------------- Reports ---------------- */
+
+type ReportRow = { name: string; amount: string; commission: string };
+
+/** A small report table: one row per partner or branch, with a total. */
+function ReportTable({
+    icon: Icon,
+    title,
+    party,
+    rows,
+    total,
+}: {
+    icon: LucideIcon;
+    title: string;
+    party: string;
+    rows: ReportRow[];
+    total: Omit<ReportRow, 'name'>;
+}) {
+    const columns = 'grid grid-cols-[1.2fr_1fr_1fr] gap-2 px-2';
+
+    return (
+        <Card className="mx-auto max-w-[360px] p-3">
+            <div className="mb-2 flex items-center gap-1.5">
+                <Icon className="size-3.5 text-[#e0287d]" />
+                <span className="text-[11px] font-semibold">{title}</span>
+                <span className="ml-auto">
+                    <Pill tone="pink">This month</Pill>
+                </span>
+            </div>
+            <div className={`${columns} pb-1 text-[9px] text-[#7a6b8c]`}>
+                <span>{party}</span>
+                <span className="text-right">Amount</span>
+                <span className="text-right">Commission</span>
+            </div>
+            <div className="grid gap-1">
+                {rows.map((row) => (
+                    <div
+                        key={row.name}
+                        className={`${columns} rounded-lg bg-[#faf6fc] py-1.5 text-[10px]`}
+                    >
+                        <span className="truncate text-[#5b4d6e]">
+                            {row.name}
+                        </span>
+                        <span className="text-right font-semibold">
+                            {row.amount}
+                        </span>
+                        <span className="text-right text-[#5b4d6e]">
+                            {row.commission}
+                        </span>
+                    </div>
+                ))}
+            </div>
+            <div
+                className={`${columns} mt-1.5 rounded-lg py-1.5 text-[10px] font-semibold text-white ${GRAD}`}
+            >
+                <span>Total</span>
+                <span className="text-right">{total.amount}</span>
+                <span className="text-right">{total.commission}</span>
+            </div>
+        </Card>
+    );
+}
+
+export function PartnerReportArt() {
+    return (
+        <ReportTable
+            icon={Store}
+            title="Partner Deposit Report"
+            party="Partner"
+            rows={[
+                {
+                    name: 'Partner A',
+                    amount: '₹2,40,000',
+                    commission: '₹4,800',
+                },
+                {
+                    name: 'Partner B',
+                    amount: '₹1,50,000',
+                    commission: '₹3,000',
+                },
+                { name: 'Partner C', amount: '₹90,000', commission: '₹1,800' },
+            ]}
+            total={{ amount: '₹4,80,000', commission: '₹9,600' }}
+        />
+    );
+}
+
+export function BranchReportArt() {
+    return (
+        <ReportTable
+            icon={Building2}
+            title="Branch Deposit Report"
+            party="Branch"
+            rows={[
+                { name: 'Branch 1', amount: '₹2,00,000', commission: '₹2,000' },
+                { name: 'Branch 2', amount: '₹1,60,000', commission: '₹1,600' },
+                { name: 'Branch 3', amount: '₹1,20,000', commission: '₹1,200' },
+            ]}
+            total={{ amount: '₹4,80,000', commission: '₹4,800' }}
+        />
     );
 }
 
