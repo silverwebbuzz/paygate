@@ -262,6 +262,34 @@ function Block({ block }: { block: GuideBlock }) {
                     <span>{rich(block.text)}</span>
                 </div>
             );
+        case 'shot':
+            return (
+                <figure
+                    className={cn(
+                        'flex flex-col gap-1.5',
+                        block.narrow && 'max-w-[460px]',
+                    )}
+                >
+                    <a
+                        href={block.src}
+                        target="_blank"
+                        rel="noopener"
+                        title="Open the picture full size"
+                        className="block overflow-hidden rounded-lg border border-ln bg-bg shadow-sm hover:border-ac"
+                    >
+                        <img
+                            src={block.src}
+                            alt={block.caption}
+                            loading="lazy"
+                            className="block h-auto w-full"
+                        />
+                    </a>
+                    <figcaption className="text-[12px] text-tx3">
+                        {rich(block.caption)}{' '}
+                        <span className="text-tx3/70">(click to enlarge)</span>
+                    </figcaption>
+                </figure>
+            );
         case 'mock':
             return (
                 <figure className="flex flex-col gap-2 rounded-xl border border-dashed border-ln bg-bg/60 p-3">
@@ -336,6 +364,9 @@ function sectionText(section: GuideSection): string {
                 break;
             case 'mock':
                 parts.push(...block.marks);
+                break;
+            case 'shot':
+                parts.push(block.caption);
                 break;
         }
     }

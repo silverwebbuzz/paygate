@@ -241,8 +241,8 @@ function NewTokenDialog({
                             Your new extension token
                         </DialogPrimitive.Title>
                         <DialogPrimitive.Description className="mt-1 text-[13px] text-tx2">
-                            Paste it in the extension: click the extension icon
-                            › Token › Connect.
+                            Click the A27Pay extension icon in Chrome, paste
+                            this token and click Connect.
                         </DialogPrimitive.Description>
                     </div>
                     <div className="flex items-start gap-2 rounded-lg bg-wnb px-3 py-2.5 text-[12.5px] text-wn">

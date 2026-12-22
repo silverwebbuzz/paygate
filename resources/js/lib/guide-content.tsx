@@ -65,6 +65,8 @@ export type GuideBlock =
     | { kind: 'steps'; title?: string; items: string[] }
     | { kind: 'table'; title?: string; head: string[]; rows: string[][] }
     | { kind: 'note'; tone?: 'info' | 'warn'; text: string }
+    /** A real screenshot in public/guide (e.g. the branch guide's pictures). */
+    | { kind: 'shot'; src: string; caption: string; narrow?: boolean }
     | {
           kind: 'mock';
           title: string;
@@ -733,6 +735,12 @@ export const GUIDE: GuideSection[] = [
                 ],
             },
             {
+                kind: 'shot',
+                src: '/guide/branch/44-ext-admin-download.jpg',
+                caption:
+                    'Guide › **Chrome Extension**: the version and the **Download** button.',
+            },
+            {
                 kind: 'points',
                 title: 'What the branch does',
                 items: [
@@ -741,6 +749,18 @@ export const GUIDE: GuideSection[] = [
                     '**Every day:** open the bank statement, extension › choose the account and **Credits only** › **Start reading this page**, go through every page.',
                     'In Manual Entry › **From extension**: **Approve & add** customer deposits, **Skip** personal entries.',
                 ],
+            },
+            {
+                kind: 'shot',
+                src: '/guide/branch/39-ext-start.jpg',
+                caption:
+                    'The branch’s bank page (example Demo Bank) with the extension: choose the account and **Credits only** › **Start reading this page**.',
+            },
+            {
+                kind: 'shot',
+                src: '/guide/branch/41-ext-to-check.jpg',
+                caption:
+                    'Branch › Manual Entry › **From extension**: the branch checks each line.',
             },
             {
                 kind: 'points',

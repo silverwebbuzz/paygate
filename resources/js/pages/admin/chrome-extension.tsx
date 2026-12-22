@@ -2,12 +2,12 @@ import { Head } from '@inertiajs/react';
 import { Download, Puzzle } from 'lucide-react';
 import { Panel } from '@/components/pg/data-table';
 import { PageHeader } from '@/components/pg/page-header';
-import { formatDateTime } from '@/lib/dates';
+import { formatDate } from '@/lib/dates';
 import admin from '@/routes/admin';
 
 type ExtensionInfo = {
     version: string | null;
-    updated_at: string | null;
+    updated_on: string | null;
     size_kb: number;
 } | null;
 
@@ -55,8 +55,8 @@ export default function ChromeExtension({
                         <div>
                             <div className="text-xs text-tx3">Updated</div>
                             <div className="font-semibold">
-                                {extension.updated_at
-                                    ? formatDateTime(extension.updated_at)
+                                {extension.updated_on
+                                    ? formatDate(extension.updated_on)
                                     : '—'}
                             </div>
                         </div>

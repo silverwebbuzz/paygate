@@ -50,7 +50,7 @@ class ChromeExtensionController extends Controller
      * The zip's version and date (from its manifest.json), or null when
      * there is no zip.
      *
-     * @return array{version: ?string, updated_at: ?string, size_kb: int}|null
+     * @return array{version: ?string, updated_on: ?string, size_kb: int}|null
      */
     public static function info(): ?array
     {
@@ -70,14 +70,15 @@ class ChromeExtensionController extends Controller
                 $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
                 $version = is_array($manifest) && is_string($manifest['version'] ?? null) ? $manifest['version'] : null;
                 $stat = $zip->statName('manifest.json');
-                $updated = $stat !== false ? date(DATE_ATOM, $stat['mtime']) : null;
+                // A zip keeps local time without a zone: show the day only.
+                $updated = $stat !== false ? date('Y-m-d', $stat['mtime']) : null;
                 $zip->close();
             }
         }
 
         return [
             'version' => $version,
-            'updated_at' => $updated,
+            'updated_on' => $updated,
             'size_kb' => (int) ceil(((int) filesize($path)) / 1024),
         ];
     }

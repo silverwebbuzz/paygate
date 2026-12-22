@@ -646,6 +646,10 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                     'Click the **puzzle icon** in the Chrome toolbar and **pin** **A27Pay Statement Helper**, so its icon is always visible.',
                 ],
             },
+            shot(
+                '36-ext-install',
+                '`chrome://extensions`: **1** Developer mode on, **2** Load unpacked, then choose the unzipped folder.',
+            ),
             {
                 kind: 'steps',
                 title: '2. Connect it to your branch (once)',
@@ -655,6 +659,15 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                     'Click the extension icon in Chrome, paste the token and click **Connect**. It shows **Connected to** your branch name.',
                 ],
             },
+            shot(
+                '37-ext-token',
+                'Manual Entry › **Extension token** › **Make token**: copy the token (shown only once).',
+            ),
+            shot(
+                '38-ext-connect',
+                'Click the extension icon, paste the token, **Connect**.',
+                true,
+            ),
             {
                 kind: 'steps',
                 title: '3. Use it (every day)',
@@ -669,6 +682,70 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                 ],
             },
             {
+                kind: 'note',
+                tone: 'info',
+                text: 'The pictures below use an **example bank page (Demo Bank)**. Your bank’s page looks different, but the steps are the same: the page must show a **table of transactions** and the **account number**.',
+            },
+            shot(
+                '39-ext-start',
+                'On the bank statement page: choose the **account** and **Credits only** › **Start reading this page**. The account number on the page (orange box) must match the account you choose.',
+            ),
+            shot(
+                '40-ext-reading',
+                'Reading: the extension shows how many lines it sent. The number on its icon = lines waiting for you in the branch panel. Debits are left out.',
+            ),
+            shot(
+                '41-ext-to-check',
+                'Manual Entry › **From extension › To check**: **Approve & add** a customer deposit, **Skip** a personal entry.',
+            ),
+            shot(
+                '42-ext-skipped',
+                'The **Skipped** tab: delete a skipped line when you no longer need it.',
+            ),
+            {
+                kind: 'table',
+                title: 'Where the lines show and what each button does',
+                head: ['When', 'What happens', 'Where you see it'],
+                rows: [
+                    [
+                        'After the extension reads the page',
+                        'New lines wait. **Nothing is added to the system yet.**',
+                        'Manual Entry › **From extension › To check**. The number on the **Manual Entry** tab, on **To check** and on the extension icon = lines waiting.',
+                    ],
+                    [
+                        '**Approve & add**',
+                        'The line becomes a normal Manual Entry line, like one you typed. Same UTR, amount and account as a waiting deposit → the deposit is **approved automatically**. Deposit already approved → the line is linked to it. No deposit with this UTR yet → **Unsettled UTR** (it links by itself when the deposit comes). A message at the top says which one happened.',
+                        'In the Manual Entry list below the box (All / Pending / Approved / Unsettled), and in **Unsettled UTR** if it did not match.',
+                    ],
+                    [
+                        '**Skip**',
+                        'The line is **never added**: no deposit changes, no money is counted. The extension does not send it again. Who skipped it and when is kept.',
+                        'Manual Entry › From extension › **Skipped** tab.',
+                    ],
+                    [
+                        'You do nothing',
+                        'The line **stays in To check** and the numbers stay up. It is never added or removed by itself.',
+                        'Manual Entry › From extension › **To check**.',
+                    ],
+                ],
+            },
+            {
+                kind: 'note',
+                tone: 'warn',
+                text: '**Every line needs one decision: Approve & add, or Skip.** An approved line cannot be deleted (it is part of your statement now): if it was a mistake, ask PayGate. A line in To check cannot be deleted directly: **Skip** it first, then delete it from **Skipped**.',
+            },
+            {
+                kind: 'steps',
+                title: 'See and delete skipped lines',
+                items: [
+                    'Open **Payments › Deposit › Manual Entry**. In the box **From extension**, click the **Skipped** tab.',
+                    'Each skipped line shows its date, account, UTR, narration, amount, and who skipped it and when.',
+                    'Click **Delete** on a line you no longer need, then **Delete** again in the box that opens. It is removed for good.',
+                    'Delete **old** lines only: ones no longer on the bank statement page. If a deleted line is still on the open bank page, the extension reads it again and it comes back in **To check**.',
+                    'When **To check** and **Skipped** are both empty, the **From extension** box is hidden.',
+                ],
+            },
+            {
                 kind: 'points',
                 title: 'Good to know',
                 items: [
@@ -676,7 +753,6 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                     'The extension only **reads** the page. It never types or clicks anything on your bank website.',
                     'If the account on the bank page is not the one you chose, **nothing is sent**: the extension says so. Choose the right account.',
                     'A line already sent, or already in Manual Entry, is never sent twice.',
-                    'Skipped lines are in the **Skipped** tab. Delete them one by one when you no longer need them.',
                     'The token works for **30 days**. Making a new token stops the old one. If the extension says the token does not work, make a new one and paste it again.',
                     'Badge number on the extension icon = lines waiting for you in **To check**.',
                 ],
@@ -704,6 +780,10 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                     ],
                 ],
             },
+            shot(
+                '43-ext-wrong-account',
+                'Wrong account chosen: nothing is sent and the extension says why. Choose the right account.',
+            ),
             {
                 kind: 'note',
                 tone: 'info',
