@@ -69,3 +69,6 @@ security-report-*.md
 
 # Sample bank/wallet statements from the client's old system (real customer data). Reference only, never committed.
 /bankstatement/
+
+# The statement Chrome extension (UX-82): kept out of git, shared as a zip.
+/chrome-extension/

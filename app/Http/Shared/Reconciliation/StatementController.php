@@ -12,6 +12,7 @@ use App\Domain\Reconciliation\Enums\CaseType;
 use App\Domain\Reconciliation\Models\StatementEntry;
 use App\Domain\Reporting\Period;
 use App\Domain\Transaction\Models\Transaction;
+use App\Http\Branch\Statements\ExtensionController;
 use App\Http\Controller;
 use App\Http\Shared\Transactions\PaymentHub;
 use App\Support\Money;
@@ -101,6 +102,8 @@ class StatementController extends Controller
                 // Only Admin corrects a line's UTR / amount (client request 2026-11-14).
                 'edit_line' => $actor->isType(UserType::Admin) && $actor->can('reconciliation.resolve'),
             ],
+            // The statement Chrome extension (UX-82): branch only.
+            'extension' => fn () => $actor->isType(UserType::Branch) ? ExtensionController::props($actor) : null,
             'selected' => is_string($selected) ? $selected : null,
             'detail' => Inertia::optional(function () use ($selected, $actor) {
                 $entry = is_string($selected) ? ReconciliationScope::entries($actor)->with(['transaction.partner', 'transaction.branch', 'transaction.paymentAccount', 'transaction.customer', 'cases.resolver'])->find($selected) : null;

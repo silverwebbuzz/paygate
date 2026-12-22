@@ -5,6 +5,7 @@ namespace App\Http\Shared\Transactions;
 use App\Domain\Branch\Models\Branch;
 use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
+use App\Domain\Reconciliation\Models\ExtensionLine;
 use App\Http\Shared\Reconciliation\ReconciliationScope;
 use App\Http\Shared\Reconciliation\StatementPresenter;
 
@@ -67,6 +68,11 @@ final class PaymentHub
 
         if ($actor->can('reconciliation.view')) {
             $counts['unsettled'] = ReconciliationScope::cases($actor)->where('status', '!=', 'resolved')->count();
+        }
+
+        // Lines the statement Chrome extension read, waiting for the branch to check (UX-82).
+        if ($actor->isType(UserType::Branch) && $actor->can('statements.create')) {
+            $counts['statement'] = ExtensionLine::query()->where(['branch_id' => $actor->branch_id, 'status' => 'pending'])->count();
         }
 
         return $counts;

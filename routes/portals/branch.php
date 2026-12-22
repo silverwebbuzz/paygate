@@ -3,6 +3,7 @@
 use App\Http\Branch\Accounts\AccountController;
 use App\Http\Branch\Balance\BranchBalanceController;
 use App\Http\Branch\Guide\GuideController;
+use App\Http\Branch\Statements\ExtensionController as StatementExtensionController;
 use App\Http\Shared\Accounts\AccountLogController;
 use App\Http\Shared\Audit\AuditLogController;
 use App\Http\Shared\Dashboard\DashboardController;
@@ -77,6 +78,13 @@ Route::controller(StatementImportController::class)->prefix('statements/imports'
     Route::post('lines', 'lines')->middleware('throttle:30,1')->name('lines');
     Route::post('/', 'store')->name('store');
     Route::delete('{token}', 'cancel')->name('cancel');
+});
+// The statement Chrome extension (UX-82): the branch's token and the "to check" list.
+Route::controller(StatementExtensionController::class)->prefix('statements/extension')->name('statement-extension.')->group(function () {
+    Route::post('token', 'storeToken')->middleware('throttle:10,1')->name('token.store');
+    Route::delete('token', 'destroyToken')->name('token.destroy');
+    Route::post('lines/{line}/approve', 'approve')->name('approve');
+    Route::post('lines/{line}/skip', 'skip')->name('skip');
 });
 Route::controller(CaseController::class)->prefix('unsettled')->name('cases.')->group(function () {
     Route::get('/', 'index')->name('index');

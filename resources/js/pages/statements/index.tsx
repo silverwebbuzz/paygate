@@ -8,6 +8,11 @@ import { DataTable, Panel } from '@/components/pg/data-table';
 import type { Column } from '@/components/pg/data-table';
 import { Drawer, KeyValues } from '@/components/pg/drawer';
 import { EmptyState } from '@/components/pg/empty-state';
+import {
+    ExtensionInbox,
+    ExtensionTokenButton,
+} from '@/components/pg/extension-inbox';
+import type { ExtensionProps } from '@/components/pg/extension-inbox';
 import { Field, SelectInput, TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FormDialog } from '@/components/pg/form-dialog';
@@ -118,6 +123,8 @@ type Props = {
     reasons: Record<string, string>;
     selected: string | null;
     detail?: Detail | null;
+    /** The statement Chrome extension (branch only, UX-82). */
+    extension?: ExtensionProps;
 };
 
 /** What became of the deposit an unsettled line points at. */
@@ -211,8 +218,8 @@ export default function Statements(props: Props) {
             if (document.hidden) return;
             router.reload({
                 only: openId
-                    ? ['items', 'counts', 'kpis', 'hub', 'detail']
-                    : ['items', 'counts', 'kpis', 'hub'],
+                    ? ['items', 'counts', 'kpis', 'hub', 'extension', 'detail']
+                    : ['items', 'counts', 'kpis', 'hub', 'extension'],
                 ...(openId ? { data: { line: openId } } : {}),
             });
         }, 15000);
@@ -632,6 +639,11 @@ export default function Statements(props: Props) {
                 }
                 actions={
                     <>
+                        {portal === 'branch' && (
+                            <ExtensionTokenButton
+                                extension={props.extension ?? null}
+                            />
+                        )}
                         <Link
                             href={imports.index().url}
                             className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-ln bg-sf px-3 text-[13px] font-medium"
@@ -647,6 +659,10 @@ export default function Statements(props: Props) {
                     </>
                 }
             />
+
+            {portal === 'branch' && (
+                <ExtensionInbox extension={props.extension ?? null} />
+            )}
 
             <FigureGrid>
                 <FigureTile

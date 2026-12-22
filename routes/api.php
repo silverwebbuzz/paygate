@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Api\Extension\ExtensionController;
+use App\Http\Api\Middleware\AuthenticateExtension;
 use App\Http\Api\Middleware\AuthenticatePartner;
 use App\Http\Api\Middleware\LogApiRequest;
 use App\Http\Api\Middleware\StampEnvironment;
@@ -32,4 +34,10 @@ Route::prefix('v1')->name('v1.')->middleware([LogApiRequest::class, StampEnviron
         Route::get('payouts/{reference}', [PayoutController::class, 'show'])->name('payouts.show');
         Route::get('balance', [PayoutController::class, 'balance'])->name('balance');
     });
+});
+
+// The statement Chrome extension (UX-82): a branch's token, not a partner key.
+Route::prefix('extension/v1')->name('extension.')->middleware([StampEnvironment::class, AuthenticateExtension::class])->group(function () {
+    Route::get('hello', [ExtensionController::class, 'hello'])->name('hello');
+    Route::post('lines', [ExtensionController::class, 'lines'])->name('lines');
 });
