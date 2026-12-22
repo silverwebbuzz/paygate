@@ -126,7 +126,7 @@ export function ExtensionTokenButton({
                                 <div className="mt-1 text-xs text-tx3">
                                     Made by {token.created_by} on{' '}
                                     {formatDateTime(token.created_at)} · works
-                                    until {formatDate(token.expires_at)} · last
+                                    until {formatDateTime(token.expires_at)} · last
                                     used{' '}
                                     {token.last_used_at
                                         ? formatDateTime(token.last_used_at)
