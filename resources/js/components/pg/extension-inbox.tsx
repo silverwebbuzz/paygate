@@ -7,6 +7,7 @@ import {
     Puzzle,
     ShieldAlert,
     ShieldCheck,
+    Trash2,
     TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -27,6 +28,7 @@ import statementExtension from '@/routes/branch/statement-extension';
  *   statement page. Nothing is added until a branch user checks each line:
  *   "Approve & add" makes it a normal Manual Entry line (the same matching
  *   and auto-approval), "Skip" is for personal entries and never comes back.
+ * - "Skipped": the skipped lines, to delete one by one when not needed.
  */
 export type ExtensionLine = {
     id: string;
@@ -52,7 +54,21 @@ export type ExtensionProps = {
     } | null;
     lines: ExtensionLine[];
     waiting: number;
+    skipped: SkippedLine[];
+    skipped_count: number;
 } | null;
+
+export type SkippedLine = {
+    id: string;
+    date: string;
+    direction: 'credit' | 'debit';
+    amount: number;
+    utr: string;
+    description: string | null;
+    account: string;
+    skipped_by: string | null;
+    skipped_at: string | null;
+};
 
 export function ExtensionTokenButton({
     extension,
@@ -126,8 +142,8 @@ export function ExtensionTokenButton({
                                 <div className="mt-1 text-xs text-tx3">
                                     Made by {token.created_by} on{' '}
                                     {formatDateTime(token.created_at)} · works
-                                    until {formatDateTime(token.expires_at)} · last
-                                    used{' '}
+                                    until {formatDateTime(token.expires_at)} ·
+                                    last used{' '}
                                     {token.last_used_at
                                         ? formatDateTime(token.last_used_at)
                                         : 'never'}
@@ -273,128 +289,230 @@ function NewTokenDialog({
     );
 }
 
-/** "From extension: to check": approve & add or skip, one by one. */
+/** "From extension": "To check" (approve & add or skip) and "Skipped" (delete). */
 export function ExtensionInbox({ extension }: { extension: ExtensionProps }) {
     const [busy, setBusy] = useState<string | null>(null);
     const [skip, setSkip] = useState<ExtensionLine | null>(null);
+    const [remove, setRemove] = useState<SkippedLine | null>(null);
+    const [tab, setTab] = useState<'check' | 'skipped'>('check');
 
-    if (!extension || extension.lines.length === 0) return null;
+    if (
+        !extension ||
+        (extension.lines.length === 0 && extension.skipped_count === 0)
+    ) {
+        return null;
+    }
 
-    const decide = (line: ExtensionLine, kind: 'approve' | 'skip') => {
-        setBusy(line.id);
-        const route =
-            kind === 'approve'
-                ? statementExtension.approve(line.id)
-                : statementExtension.skip(line.id);
+    const shown =
+        tab === 'skipped' || extension.lines.length === 0 ? 'skipped' : 'check';
+
+    const send = (
+        id: string,
+        route: { url: string; method: 'post' | 'delete' },
+    ) => {
+        setBusy(id);
         router.visit(route.url, {
             method: route.method,
             preserveScroll: true,
             onFinish: () => {
                 setBusy(null);
                 setSkip(null);
+                setRemove(null);
             },
         });
     };
 
+    const tabButton = (
+        key: 'check' | 'skipped',
+        label: string,
+        count: number,
+    ) => (
+        <button
+            type="button"
+            onClick={() => setTab(key)}
+            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold ${shown === key ? 'bg-sf text-tx shadow-sm' : 'text-tx3 hover:text-tx'}`}
+        >
+            {label}
+            <span
+                className={`rounded-[5px] px-1.5 py-px text-[11px] ${key === 'check' ? 'bg-wnb text-wn' : 'bg-sf2 text-tx2'}`}
+            >
+                {count}
+            </span>
+        </button>
+    );
+
     return (
         <Panel className="overflow-hidden border-ac/40">
-            <div className="flex flex-wrap items-center gap-2 border-b border-ln2 bg-wnb/40 px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-2 border-b border-ln2 bg-wnb/40 px-3 py-2">
                 <Puzzle className="size-4 text-wn" />
                 <span className="text-[13px] font-semibold">
-                    From extension: to check
+                    From extension
                 </span>
-                <span className="rounded-[5px] bg-wnb px-1.5 py-px text-[11px] font-semibold text-wn">
-                    {extension.waiting}
-                </span>
+                <div className="flex items-center gap-1 rounded-lg bg-sf2/70 p-0.5">
+                    {tabButton('check', 'To check', extension.waiting)}
+                    {tabButton('skipped', 'Skipped', extension.skipped_count)}
+                </div>
                 <span className="text-xs text-tx3">
-                    Read from your bank statement page. Check each line: Approve
-                    & add, or Skip a personal entry.
+                    {shown === 'check'
+                        ? 'Read from your bank statement page. Check each line: Approve & add, or Skip a personal entry.'
+                        : 'Lines you skipped. Delete them one by one when you no longer need them.'}
                 </span>
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-[13px]">
-                    <thead className="bg-sf2 text-left text-xs text-tx3">
-                        <tr>
-                            <th className="px-3 py-2 font-medium">Date</th>
-                            <th className="px-3 py-2 font-medium">Account</th>
-                            <th className="px-3 py-2 font-medium">UTR</th>
-                            <th className="px-3 py-2 font-medium">Narration</th>
-                            <th className="px-3 py-2 text-right font-medium">
-                                Credit
-                            </th>
-                            <th className="px-3 py-2 text-right font-medium">
-                                Debit
-                            </th>
-                            <th className="px-3 py-2" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {extension.lines.map((line) => (
-                            <tr
-                                key={line.id}
-                                className="border-t border-ln2 align-top"
-                            >
-                                <td className="px-3 py-2 whitespace-nowrap">
-                                    {formatDate(line.date)}
-                                </td>
-                                <td className="px-3 py-2">
-                                    <div className="whitespace-nowrap">
-                                        {line.account}
-                                    </div>
-                                    <div
-                                        className={`mt-0.5 flex items-center gap-1 text-[11px] ${line.account_checked ? 'text-ok' : 'text-wn'}`}
-                                    >
-                                        {line.account_checked ? (
-                                            <ShieldCheck className="size-3" />
-                                        ) : (
-                                            <ShieldAlert className="size-3" />
-                                        )}
-                                        {line.account_checked
-                                            ? 'Account matches page'
-                                            : 'Account not seen on page: check'}
-                                    </div>
-                                </td>
-                                <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
-                                    {line.utr}
-                                </td>
-                                <td className="max-w-[320px] px-3 py-2 text-xs break-words text-tx2">
-                                    {line.description ?? '—'}
-                                </td>
-                                <td className="px-3 py-2 text-right whitespace-nowrap text-ok">
-                                    {line.direction === 'credit'
-                                        ? formatPaise(line.amount)
-                                        : ''}
-                                </td>
-                                <td className="px-3 py-2 text-right whitespace-nowrap text-er">
-                                    {line.direction === 'debit'
-                                        ? formatPaise(line.amount)
-                                        : ''}
-                                </td>
-                                <td className="px-3 py-2">
-                                    <div className="flex justify-end gap-1.5">
-                                        <PgButton
-                                            variant="primary"
-                                            className="h-7 px-2 text-xs"
-                                            disabled={busy !== null}
-                                            onClick={() =>
-                                                decide(line, 'approve')
-                                            }
-                                        >
-                                            Approve & add
-                                        </PgButton>
-                                        <PgButton
-                                            className="h-7 px-2 text-xs"
-                                            disabled={busy !== null}
-                                            onClick={() => setSkip(line)}
-                                        >
-                                            Skip
-                                        </PgButton>
-                                    </div>
-                                </td>
+                {shown === 'check' ? (
+                    <table className="w-full text-[13px]">
+                        <thead className="bg-sf2 text-left text-xs text-tx3">
+                            <tr>
+                                <th className="px-3 py-2 font-medium">Date</th>
+                                <th className="px-3 py-2 font-medium">
+                                    Account
+                                </th>
+                                <th className="px-3 py-2 font-medium">UTR</th>
+                                <th className="px-3 py-2 font-medium">
+                                    Narration
+                                </th>
+                                <th className="px-3 py-2 text-right font-medium">
+                                    Credit
+                                </th>
+                                <th className="px-3 py-2 text-right font-medium">
+                                    Debit
+                                </th>
+                                <th className="px-3 py-2" />
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {extension.lines.map((line) => (
+                                <tr
+                                    key={line.id}
+                                    className="border-t border-ln2 align-top"
+                                >
+                                    <td className="px-3 py-2 whitespace-nowrap">
+                                        {formatDate(line.date)}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                        <div className="whitespace-nowrap">
+                                            {line.account}
+                                        </div>
+                                        <div
+                                            className={`mt-0.5 flex items-center gap-1 text-[11px] ${line.account_checked ? 'text-ok' : 'text-wn'}`}
+                                        >
+                                            {line.account_checked ? (
+                                                <ShieldCheck className="size-3" />
+                                            ) : (
+                                                <ShieldAlert className="size-3" />
+                                            )}
+                                            {line.account_checked
+                                                ? 'Account matches page'
+                                                : 'Account not seen on page: check'}
+                                        </div>
+                                    </td>
+                                    <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                                        {line.utr}
+                                    </td>
+                                    <td className="max-w-[320px] px-3 py-2 text-xs break-words text-tx2">
+                                        {line.description ?? '—'}
+                                    </td>
+                                    <Amounts line={line} />
+                                    <td className="px-3 py-2">
+                                        <div className="flex justify-end gap-1.5">
+                                            <PgButton
+                                                variant="primary"
+                                                className="h-7 px-2 text-xs"
+                                                disabled={busy !== null}
+                                                onClick={() =>
+                                                    send(
+                                                        line.id,
+                                                        statementExtension.approve(
+                                                            line.id,
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                Approve & add
+                                            </PgButton>
+                                            <PgButton
+                                                className="h-7 px-2 text-xs"
+                                                disabled={busy !== null}
+                                                onClick={() => setSkip(line)}
+                                            >
+                                                Skip
+                                            </PgButton>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                ) : (
+                    <table className="w-full text-[13px]">
+                        <thead className="bg-sf2 text-left text-xs text-tx3">
+                            <tr>
+                                <th className="px-3 py-2 font-medium">Date</th>
+                                <th className="px-3 py-2 font-medium">
+                                    Account
+                                </th>
+                                <th className="px-3 py-2 font-medium">UTR</th>
+                                <th className="px-3 py-2 font-medium">
+                                    Narration
+                                </th>
+                                <th className="px-3 py-2 text-right font-medium">
+                                    Credit
+                                </th>
+                                <th className="px-3 py-2 text-right font-medium">
+                                    Debit
+                                </th>
+                                <th className="px-3 py-2 font-medium">
+                                    Skipped
+                                </th>
+                                <th className="px-3 py-2" />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {extension.skipped.map((line) => (
+                                <tr
+                                    key={line.id}
+                                    className="border-t border-ln2 align-top"
+                                >
+                                    <td className="px-3 py-2 whitespace-nowrap">
+                                        {formatDate(line.date)}
+                                    </td>
+                                    <td className="px-3 py-2 whitespace-nowrap">
+                                        {line.account}
+                                    </td>
+                                    <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                                        {line.utr}
+                                    </td>
+                                    <td className="max-w-[320px] px-3 py-2 text-xs break-words text-tx2">
+                                        {line.description ?? '—'}
+                                    </td>
+                                    <Amounts line={line} />
+                                    <td className="px-3 py-2 text-xs whitespace-nowrap text-tx2">
+                                        {line.skipped_by ?? '—'}
+                                        {line.skipped_at && (
+                                            <div className="text-[11px] text-tx3">
+                                                {formatDateTime(
+                                                    line.skipped_at,
+                                                )}
+                                            </div>
+                                        )}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                        <div className="flex justify-end">
+                                            <PgButton
+                                                className="h-7 px-2 text-xs text-er"
+                                                disabled={busy !== null}
+                                                onClick={() => setRemove(line)}
+                                            >
+                                                <Trash2 className="size-3.5" />
+                                                Delete
+                                            </PgButton>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
             </div>
 
             <ConfirmDialog
@@ -409,8 +527,45 @@ export function ExtensionInbox({ extension }: { extension: ExtensionProps }) {
                 confirmLabel="Skip"
                 tone="warning"
                 processing={busy !== null}
-                onConfirm={() => skip && decide(skip, 'skip')}
+                onConfirm={() =>
+                    skip && send(skip.id, statementExtension.skip(skip.id))
+                }
+            />
+
+            <ConfirmDialog
+                open={remove !== null}
+                onOpenChange={(next) => !next && setRemove(null)}
+                title="Delete this skipped line?"
+                description={
+                    remove
+                        ? `${formatPaise(remove.amount)} ${remove.direction}, UTR ${remove.utr}. It is removed for good. If it is still on the bank page, the extension may read it again.`
+                        : undefined
+                }
+                confirmLabel="Delete"
+                tone="danger"
+                processing={busy !== null}
+                onConfirm={() =>
+                    remove &&
+                    send(remove.id, statementExtension.destroy(remove.id))
+                }
             />
         </Panel>
+    );
+}
+
+function Amounts({
+    line,
+}: {
+    line: { direction: 'credit' | 'debit'; amount: number };
+}) {
+    return (
+        <>
+            <td className="px-3 py-2 text-right whitespace-nowrap text-ok">
+                {line.direction === 'credit' ? formatPaise(line.amount) : ''}
+            </td>
+            <td className="px-3 py-2 text-right whitespace-nowrap text-er">
+                {line.direction === 'debit' ? formatPaise(line.amount) : ''}
+            </td>
+        </>
     );
 }

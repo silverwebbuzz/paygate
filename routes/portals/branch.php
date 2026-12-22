@@ -85,6 +85,7 @@ Route::controller(StatementExtensionController::class)->prefix('statements/exten
     Route::delete('token', 'destroyToken')->name('token.destroy');
     Route::post('lines/{line}/approve', 'approve')->name('approve');
     Route::post('lines/{line}/skip', 'skip')->name('skip');
+    Route::delete('lines/{line}', 'destroy')->name('destroy');
 });
 Route::controller(CaseController::class)->prefix('unsettled')->name('cases.')->group(function () {
     Route::get('/', 'index')->name('index');

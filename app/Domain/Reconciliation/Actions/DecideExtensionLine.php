@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
  *   matching, auto-approval of a deposit with the same UTR and amount).
  * - skip: a personal entry, or anything not for the system. Never added,
  *   and the extension never brings it back.
+ * - delete: removes a skipped line for good (the "Skipped" tab). If the
+ *   line is still on the bank page, the extension may read it again.
  */
 class DecideExtensionLine
 {
@@ -64,6 +66,31 @@ class DecideExtensionLine
                 'utr' => $line->utr_normalized,
                 'date' => $line->value_date->toDateString(),
             ], $actor);
+        });
+    }
+
+    public function delete(User $actor, ExtensionLine $line): void
+    {
+        DB::transaction(function () use ($actor, $line) {
+            /** @var ExtensionLine|null $fresh */
+            $fresh = ExtensionLine::query()->whereKey($line->id)->where('branch_id', $actor->branch_id)->lockForUpdate()->first();
+
+            if ($fresh === null) {
+                abort(404);
+            }
+
+            if ($fresh->status !== 'skipped') {
+                throw ValidationException::withMessages(['line' => __('Only skipped lines can be deleted.')]);
+            }
+
+            AuditLog::record('extension.line_deleted', $fresh->paymentAccount, [], [
+                'direction' => $fresh->entry_direction,
+                'amount' => $fresh->amount,
+                'utr' => $fresh->utr_normalized,
+                'date' => $fresh->value_date->toDateString(),
+            ], $actor);
+
+            $fresh->delete();
         });
     }
 

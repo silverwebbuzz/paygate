@@ -66,6 +66,25 @@ class ExtensionController extends Controller
                     'received_at' => $line->created_at->timezone($tz)->toIso8601String(),
                 ])->values(),
             'waiting' => ExtensionLine::query()->where(['branch_id' => $actor->branch_id, 'status' => 'pending'])->count(),
+            // The "Skipped" tab: delete them one by one when no longer needed.
+            'skipped' => ExtensionLine::query()
+                ->where(['branch_id' => $actor->branch_id, 'status' => 'skipped'])
+                ->with(['paymentAccount', 'decider'])
+                ->orderByDesc('decided_at')
+                ->limit(200)
+                ->get()
+                ->map(fn (ExtensionLine $line) => [
+                    'id' => $line->id,
+                    'date' => $line->value_date->toDateString(),
+                    'direction' => $line->entry_direction,
+                    'amount' => $line->amount,
+                    'utr' => $line->utr_normalized,
+                    'description' => $line->description,
+                    'account' => $line->paymentAccount->label,
+                    'skipped_by' => $line->decider?->name,
+                    'skipped_at' => $line->decided_at?->timezone($tz)->toIso8601String(),
+                ])->values(),
+            'skipped_count' => ExtensionLine::query()->where(['branch_id' => $actor->branch_id, 'status' => 'skipped'])->count(),
         ];
     }
 
@@ -127,6 +146,18 @@ class ExtensionController extends Controller
         $decide->skip($actor, $line);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Skipped: ₹:amount, UTR :utr. It will not come back.', ['amount' => Money::toRupees($line->amount), 'utr' => $line->utr_normalized])]);
+
+        return back();
+    }
+
+    public function destroy(Request $request, ExtensionLine $line, DecideExtensionLine $decide): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        Gate::authorize('statements.create');
+
+        $decide->delete($actor, $line);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Deleted skipped line: ₹:amount, UTR :utr.', ['amount' => Money::toRupees($line->amount), 'utr' => $line->utr_normalized])]);
 
         return back();
     }

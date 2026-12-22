@@ -59,7 +59,7 @@ class StatementExtensionTest extends TestCase
      * @param  list<list<string>>|null  $rows
      * @param  list<string>  $numbers
      */
-    private function send(string $token, ?array $rows = null, array $numbers = ['XXXXXXXXXX0001']): TestResponse
+    private function send(string $token, ?array $rows = null, array $numbers = ['XXXXXXXXXX0001'], ?string $bring = null): TestResponse
     {
         $today = now(config('app.business_timezone'))->format('d/m/Y');
 
@@ -67,6 +67,7 @@ class StatementExtensionTest extends TestCase
             'account_id' => $this->account->id,
             'page_host' => 'netbanking.example.com',
             'page_numbers' => $numbers,
+            ...($bring === null ? [] : ['bring' => $bring]),
             'rows' => $rows ?? [
                 ['Date', 'Narration', 'Chq./Ref.No.', 'Withdrawal Amt.', 'Deposit Amt.', 'Closing Balance'],
                 [$today, 'UPI/626812820491/Payment from Ravi', '0000626812820491', '', '5,000.00', '15,000.00'],
@@ -74,6 +75,13 @@ class StatementExtensionTest extends TestCase
                 [$today, 'Opening balance', '', '', '', '10,000.00'],
             ],
         ]);
+    }
+
+    /** The page read twice: credits only, then debits only. */
+    private function sendBoth(string $token): void
+    {
+        $this->send($token, bring: 'credit')->assertOk();
+        $this->send($token, bring: 'debit')->assertOk();
     }
 
     public function test_the_branch_makes_one_token_and_a_new_one_stops_the_old()
@@ -96,25 +104,31 @@ class StatementExtensionTest extends TestCase
     {
         $token = $this->makeToken();
 
+        // Credits only (the default): the debit on the page is left out.
         $this->send($token)->assertOk()
             ->assertJsonPath('found', 2)
-            ->assertJsonPath('added', 2)
+            ->assertJsonPath('added', 1)
+            ->assertJsonPath('ignored', 1)
             ->assertJsonPath('account_checked', true);
+        $this->assertSame('credit', ExtensionLine::sole()->entry_direction);
 
         // Nothing reaches the statement before the branch checks it.
         $this->assertSame(0, StatementEntry::count());
-        $this->assertSame(2, ExtensionLine::where('status', 'pending')->count());
 
         // Sent again (the extension sends every few minutes): nothing new.
-        $this->send($token)->assertOk()->assertJsonPath('added', 0)->assertJsonPath('already', 2);
-        $this->assertSame(2, ExtensionLine::count());
+        $this->send($token)->assertOk()->assertJsonPath('added', 0)->assertJsonPath('already', 1);
+
+        // Debits only: just the debit comes.
+        $this->send($token, bring: 'debit')->assertOk()->assertJsonPath('added', 1)->assertJsonPath('ignored', 1);
+        $this->assertSame(1, ExtensionLine::where('entry_direction', 'debit')->count());
+        $this->assertSame(2, ExtensionLine::where('status', 'pending')->count());
     }
 
     public function test_approve_and_add_makes_a_manual_entry_line_and_approves_the_matching_deposit()
     {
         $payin = $this->submittedPayin(['amount' => 500000]);
         $token = $this->makeToken();
-        $this->send($token)->assertOk();
+        $this->sendBoth($token);
 
         $line = ExtensionLine::where('utr_normalized', '626812820491')->sole();
         $this->actingAs($this->operator)->post(route('branch.statement-extension.approve', $line))->assertSessionHasNoErrors();
@@ -135,7 +149,7 @@ class StatementExtensionTest extends TestCase
     public function test_skip_never_adds_the_line_and_it_does_not_come_back()
     {
         $token = $this->makeToken();
-        $this->send($token);
+        $this->sendBoth($token);
 
         $line = ExtensionLine::where('utr_normalized', '636912345678')->sole();
         $this->actingAs($this->operator)->post(route('branch.statement-extension.skip', $line))->assertSessionHasNoErrors();
@@ -143,7 +157,7 @@ class StatementExtensionTest extends TestCase
         $this->assertSame('skipped', $line->refresh()->status);
         $this->assertSame(0, StatementEntry::count());
 
-        $this->send($token)->assertJsonPath('added', 0);
+        $this->send($token, bring: 'debit')->assertJsonPath('added', 0);
         $this->assertSame(1, ExtensionLine::where('status', 'pending')->count());
 
         // Checked once only.
@@ -192,18 +206,55 @@ class StatementExtensionTest extends TestCase
             ['Txn Date', 'Value Date', 'Description', 'Ref No./Cheque No.', 'Debit', 'Credit', 'Balance'],
             [$day, $day, 'UPI/626812820491/Payment from Ravi', '626812820491', '', '5,000.00', '15,000.00'],
             [$day, $day, 'IMPS/P2A/636912345678/Rent', '636912345678', '1,200.00', '', '13,800.00'],
-        ])->assertOk()->assertJsonPath('added', 2);
+        ], bring: 'credit')->assertOk()->assertJsonPath('added', 1);
+        $this->send($token, [
+            ['Txn Date', 'Value Date', 'Description', 'Ref No./Cheque No.', 'Debit', 'Credit', 'Balance'],
+            [$day, $day, 'UPI/626812820491/Payment from Ravi', '626812820491', '', '5,000.00', '15,000.00'],
+            [$day, $day, 'IMPS/P2A/636912345678/Rent', '636912345678', '1,200.00', '', '13,800.00'],
+        ], bring: 'debit')->assertOk()->assertJsonPath('added', 1);
 
         $this->assertSame(500000, ExtensionLine::where('entry_direction', 'credit')->sole()->amount);
         $this->assertSame(120000, ExtensionLine::where('entry_direction', 'debit')->sole()->amount);
     }
 
-    public function test_a_page_with_another_account_number_is_flagged()
+    public function test_a_page_of_another_account_or_with_no_account_number_is_refused()
     {
         $token = $this->makeToken();
 
-        $this->send($token, numbers: ['XXXXXXXX9999'])->assertOk()->assertJsonPath('account_checked', false);
-        $this->assertFalse(ExtensionLine::firstOrFail()->account_checked);
+        $this->send($token, numbers: ['XXXXXXXX9999'])
+            ->assertStatus(422)
+            ->assertJsonFragment(['This page is for account ending 9999, but you chose '.$this->account->label.' (ending 0001). Nothing was added. Click Stop watching, then watch again and pick the right account.']);
+
+        $this->send($token, numbers: [])->assertStatus(422);
+        $this->assertSame(0, ExtensionLine::count());
+
+        $this->send($token)->assertOk()->assertJsonPath('added', 1);
+        $this->assertTrue(ExtensionLine::firstOrFail()->account_checked);
+    }
+
+    public function test_skipped_lines_are_listed_and_can_be_deleted_one_by_one()
+    {
+        $token = $this->makeToken();
+        $this->sendBoth($token);
+        [$first, $second] = ExtensionLine::orderBy('amount')->get()->all();
+
+        // Only a skipped line can be deleted.
+        $this->actingAs($this->operator)->delete(route('branch.statement-extension.destroy', $first))->assertSessionHasErrors('line');
+
+        $this->actingAs($this->operator)->post(route('branch.statement-extension.skip', $first))->assertSessionHasNoErrors();
+        $this->actingAs($this->operator)->get(route('branch.statements.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('extension.skipped_count', 1)
+                ->where('extension.skipped.0.id', $first->id)
+                ->where('extension.skipped.0.skipped_by', $this->operator->name));
+
+        // Another branch can't delete it.
+        $stranger = User::factory()->branch(SystemRoles::BRANCH_OPERATOR, Branch::factory()->create())->withTwoFactor()->create();
+        $this->actingAs($stranger)->delete(route('branch.statement-extension.destroy', $first))->assertNotFound();
+
+        $this->actingAs($this->operator)->delete(route('branch.statement-extension.destroy', $first))->assertSessionHasNoErrors();
+        $this->assertModelMissing($first);
+        $this->assertModelExists($second);
     }
 
     public function test_a_page_without_a_statement_table_is_refused()
@@ -218,7 +269,7 @@ class StatementExtensionTest extends TestCase
     public function test_the_manual_entry_page_lists_the_lines_to_check()
     {
         $token = $this->makeToken();
-        $this->send($token);
+        $this->sendBoth($token);
 
         $this->actingAs($this->operator)->get(route('branch.statements.index'))
             ->assertInertia(fn ($page) => $page

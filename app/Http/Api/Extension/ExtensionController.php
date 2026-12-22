@@ -42,6 +42,8 @@ class ExtensionController extends Controller
     {
         $data = $request->validate([
             'account_id' => ['required', 'uuid'],
+            // What the branch chose in the extension: credits only or debits only.
+            'bring' => ['nullable', 'in:credit,debit'],
             'page_host' => ['nullable', 'string', 'max:255'],
             'page_numbers' => ['array', 'max:20'],
             'page_numbers.*' => ['string', 'max:40'],
@@ -52,7 +54,7 @@ class ExtensionController extends Controller
 
         /** @var list<list<mixed>> $rows */
         $rows = array_map(fn (array $row) => array_values($row), $data['rows']);
-        $result = $receive->handle($this->token($request), $data['account_id'], $rows, array_values($data['page_numbers'] ?? []), $data['page_host'] ?? null);
+        $result = $receive->handle($this->token($request), $data['account_id'], $rows, array_values($data['page_numbers'] ?? []), $data['page_host'] ?? null, $data['bring'] ?? 'credit');
 
         return response()->json([
             ...$result,
