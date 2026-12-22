@@ -5,6 +5,7 @@ use App\Http\Admin\Activity\OrganisationActivityController;
 use App\Http\Admin\Branches\BranchController;
 use App\Http\Admin\Commissions\CommissionController;
 use App\Http\Admin\Developer\PartnerApiDocsController;
+use App\Http\Admin\Guide\ChromeExtensionController;
 use App\Http\Admin\Guide\DepositCasesController;
 use App\Http\Admin\Guide\GuideController;
 use App\Http\Admin\Mappings\MappingController;
@@ -172,6 +173,12 @@ Route::get('guide', [GuideController::class, 'show'])->name('guide');
 Route::controller(DepositCasesController::class)->prefix('guide/deposit-cases')->name('deposit-cases.')->group(function () {
     Route::get('/', 'show')->name('show');
     Route::get('preview', 'preview')->name('preview');
+    Route::get('download', 'download')->name('download');
+});
+
+// Guide › Chrome Extension: download the statement extension for branches (main admins only).
+Route::controller(ChromeExtensionController::class)->prefix('guide/chrome-extension')->name('chrome-extension.')->group(function () {
+    Route::get('/', 'show')->name('show');
     Route::get('download', 'download')->name('download');
 });
 

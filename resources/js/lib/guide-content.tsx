@@ -20,6 +20,7 @@ import {
     Store,
     Tags,
     Users,
+    Puzzle,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
@@ -711,6 +712,52 @@ export const GUIDE: GuideSection[] = [
                 'UTR Reconciliation (withdrawals)',
                 adminReconciliation.index({ query: { direction: 'payout' } }),
             ),
+        ],
+    },
+    {
+        id: 'chrome-extension',
+        group: 'Deposits',
+        title: 'Chrome extension for branches (statement lines from net banking)',
+        icon: Puzzle,
+        summary:
+            'A Chrome extension reads the statement open in the branch’s net banking and sends the lines to the branch’s Manual Entry. The branch checks every line before it is added.',
+        blocks: [
+            {
+                kind: 'steps',
+                title: 'Give it to a branch',
+                items: [
+                    'Open **Guide › Chrome Extension** (Super admin and Admin only). It shows the **version** and the date.',
+                    'Click **Download**: you get **a27pay-statement-helper-v….zip**.',
+                    'Send the zip to the branch (WhatsApp, pen drive…). Tell them to follow **Branch Guide › Chrome extension**.',
+                    'When the page shows a **new version**, download it again and send it to every branch. They remove the old one and load the new one.',
+                ],
+            },
+            {
+                kind: 'points',
+                title: 'What the branch does',
+                items: [
+                    '**Install once:** unzip, Chrome › `chrome://extensions` › **Developer mode** › **Load unpacked** › choose the folder.',
+                    '**Connect once:** Manual Entry › **Extension token** › **Make token**, paste it in the extension › **Connect**.',
+                    '**Every day:** open the bank statement, extension › choose the account and **Credits only** › **Start reading this page**, go through every page.',
+                    'In Manual Entry › **From extension**: **Approve & add** customer deposits, **Skip** personal entries.',
+                ],
+            },
+            {
+                kind: 'points',
+                title: 'Rules',
+                items: [
+                    '**Nothing is added by itself.** A line reaches Manual Entry only after a branch user clicks **Approve & add**. Then the normal rules apply: UTR checks, matching, and auto-approval of a deposit with the same UTR, amount and account.',
+                    '**One token per branch**, valid **30 days**. A new token stops the old one. A suspended or stopped branch’s token stops working at once.',
+                    'The page must show the chosen account’s number (last 4 digits). Otherwise nothing is sent, so lines never land on the wrong account.',
+                    'The branch chooses **Credits only** (deposits) or **Debits only**. Manual Entry shows credits, so branches use Credits only.',
+                    'Lines without a UTR (charges, interest) are left out. Lines already sent or already in a statement are not sent again.',
+                    '**Skip** keeps the line in the branch’s **Skipped** tab (so it doesn’t come back); the branch can delete it there. Approve, skip and delete are in the Audit Logs.',
+                    'Works with any bank that shows the statement as a table on screen. Tested: **Axis Bank**. A bank that fails: ask the branch for **Copy report for support** (it hides names and amounts) and send it to the developer.',
+                ],
+            },
+        ],
+        links: [
+            link('Chrome Extension (download)', admin.chromeExtension.show()),
         ],
     },
     {

@@ -124,6 +124,33 @@ class GuideTest extends TestCase
         }
     }
 
+    public function test_main_admins_download_the_chrome_extension_with_its_version()
+    {
+        $manifest = json_decode((string) file_get_contents('zip://'.resource_path('extension/a27pay-statement-helper.zip').'#manifest.json'), true);
+        $version = $manifest['version'];
+
+        foreach ([SystemRoles::ADMIN_SUPER, SystemRoles::ADMIN_FULL] as $role) {
+            $user = User::factory()->admin($role)->withTwoFactor()->create();
+
+            $this->actingAs($user)->get(route('admin.chrome-extension.show'))->assertOk()
+                ->assertInertia(fn ($page) => $page->component('admin/chrome-extension')->where('extension.version', $version));
+
+            $this->actingAs($user)->get(route('admin.chrome-extension.download'))->assertOk()
+                ->assertDownload("a27pay-statement-helper-v{$version}.zip");
+        }
+
+        $others = [User::factory()->branch(SystemRoles::BRANCH_OWNER, Branch::factory()->create())->withTwoFactor()->create()];
+        foreach ([SystemRoles::ADMIN_OPS, SystemRoles::ADMIN_FINANCE, SystemRoles::ADMIN_VIEWER] as $role) {
+            $others[] = User::factory()->admin($role)->withTwoFactor()->create();
+        }
+
+        foreach ($others as $user) {
+            foreach (['admin.chrome-extension.show', 'admin.chrome-extension.download'] as $route) {
+                $this->assertContains($this->actingAs($user)->get(route($route))->status(), [403, 404], $route);
+            }
+        }
+    }
+
     public function test_branches_and_partners_have_no_admin_guide()
     {
         $branch = User::factory()->branch(SystemRoles::BRANCH_OWNER, Branch::factory()->create())->withTwoFactor()->create();

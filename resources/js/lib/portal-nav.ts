@@ -330,6 +330,12 @@ export const PORTAL_NAV: Record<UserType, NavGroup[]> = {
                     href: admin.depositCases.show(),
                     mainAdminOnly: true,
                 },
+                // The statement Chrome extension, to give to branches (2026-12-22).
+                {
+                    label: 'Chrome Extension',
+                    href: admin.chromeExtension.show(),
+                    mainAdminOnly: true,
+                },
             ],
         },
         account,

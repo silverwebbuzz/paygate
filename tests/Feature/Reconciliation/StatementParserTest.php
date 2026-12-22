@@ -35,13 +35,16 @@ class StatementParserTest extends TestCase
         $this->assertNull(StatementParser::extractUtr('REF ABCDEF12 TRANSFER'));
         $this->assertSame('560925071657565', StatementParser::extractUtr('AIR-NASIR 560925071657565'));
         $this->assertNull(StatementParser::extractUtr('SMS CHARGES FOR SEP'));
+        // Axis Bank inward NEFT.
+        $this->assertSame('IN42630652572907', StatementParser::extractUtr('NEFT/IN42630652572907/SILVER WEBBUZZ PRIVATE LIMITED/ICICI BANK LIMITED/Oct'));
+        $this->assertNull(StatementParser::extractUtr('CreditCard Payment XX 4813 Ref#TYGWBZ0UZWJW3F'));
     }
 
     public function test_utr_rules_follow_bank_formats()
     {
         // NEFT (16) and RTGS (22): banks write one or two letters after
         // the bank code (N, R, RC, CN…).
-        foreach (['HDFCN52026092812', 'SBINR52026092812345678', 'HDFCRC2026092812345678', 'AXISCN0123456789'] as $reference) {
+        foreach (['HDFCN52026092812', 'SBINR52026092812345678', 'HDFCRC2026092812345678', 'AXISCN0123456789', 'IN42630652572907'] as $reference) {
             $this->assertTrue(Utr::valid($reference), $reference);
         }
 

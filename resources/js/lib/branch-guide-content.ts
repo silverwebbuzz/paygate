@@ -10,6 +10,7 @@ import {
     ListChecks,
     LogIn,
     Network,
+    Puzzle,
     RotateCcw,
     Scale,
     ShieldCheck,
@@ -622,6 +623,92 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                 '26-statement-history',
                 'Account › Statement History: every file you imported.',
             ),
+        ],
+    },
+    {
+        id: 'chrome-extension',
+        group: 'Deposits',
+        title: 'Chrome extension: bank lines from your net banking page',
+        icon: Puzzle,
+        who: 'everyone',
+        summary:
+            'PayGate gives you a small Chrome extension. It reads the statement open in your net banking and sends the lines to Manual Entry. You check each line before it is added.',
+        blocks: [
+            {
+                kind: 'steps',
+                title: '1. Install it (once per computer)',
+                items: [
+                    'PayGate sends you a zip file: **a27pay-statement-helper-v….zip**.',
+                    'Unzip it into a folder, e.g. **Documents › A27Pay Extension**. **Keep this folder**: if you delete it, the extension stops.',
+                    'Open **Google Chrome** and type `chrome://extensions` in the address bar.',
+                    'Switch on **Developer mode** (top right).',
+                    'Click **Load unpacked** and choose the unzipped folder (the folder with **manifest.json** inside).',
+                    'Click the **puzzle icon** in the Chrome toolbar and **pin** **A27Pay Statement Helper**, so its icon is always visible.',
+                ],
+            },
+            {
+                kind: 'steps',
+                title: '2. Connect it to your branch (once)',
+                items: [
+                    'In this portal open **Payments › Deposit › Manual Entry** and click **Extension token** › **Make token**.',
+                    'Click **Copy**. The token is shown **only once**; tick **I copied the token**.',
+                    'Click the extension icon in Chrome, paste the token and click **Connect**. It shows **Connected to** your branch name.',
+                ],
+            },
+            {
+                kind: 'steps',
+                title: '3. Use it (every day)',
+                items: [
+                    'Log in to your net banking yourself and open the **account statement** (the list of transactions). The page must show the **account number**.',
+                    'Click the extension icon. Choose the **Account of this statement** and **Credits only (money in)**.',
+                    'Click **Start reading this page**. The lines on the screen are sent by themselves; newer lines are sent while the page stays open.',
+                    'The bank shows 10–20 lines per page: click **Next** on the bank page to go through every page. Each page is read by itself.',
+                    'Here in **Manual Entry**, the box **From extension › To check** lists the new lines.',
+                    'For each line: **Approve & add** if it is a customer deposit. **Skip** if it is personal (salary, shopping, own transfer…).',
+                    'When done, click **Stop reading** in the extension (or just close the bank page).',
+                ],
+            },
+            {
+                kind: 'points',
+                title: 'Good to know',
+                items: [
+                    '**Nothing is added by itself.** Only **Approve & add** puts a line in Manual Entry. Then it works like a line you typed: same UTR and amount as a waiting deposit → the deposit is approved.',
+                    'The extension only **reads** the page. It never types or clicks anything on your bank website.',
+                    'If the account on the bank page is not the one you chose, **nothing is sent**: the extension says so. Choose the right account.',
+                    'A line already sent, or already in Manual Entry, is never sent twice.',
+                    'Skipped lines are in the **Skipped** tab. Delete them one by one when you no longer need them.',
+                    'The token works for **30 days**. Making a new token stops the old one. If the extension says the token does not work, make a new one and paste it again.',
+                    'Badge number on the extension icon = lines waiting for you in **To check**.',
+                ],
+            },
+            {
+                kind: 'table',
+                title: 'If something goes wrong',
+                head: ['The extension says', 'What to do'],
+                rows: [
+                    [
+                        '“… is not shown on this page”',
+                        'You chose the wrong account, or the page does not show the account number. Open the statement of that account, or choose the right account.',
+                    ],
+                    [
+                        '“This token does not work”',
+                        'Make a new token in Manual Entry › Extension token and paste it again.',
+                    ],
+                    [
+                        '“rows without a UTR were left out”',
+                        'Those lines have no UTR (e.g. charges, interest). Normal: they are not customer deposits.',
+                    ],
+                    [
+                        'Nothing comes / page not read',
+                        'Click **Page not working? Check it › Check this page**. If it says no table, click **Copy report for support** and send it to PayGate.',
+                    ],
+                ],
+            },
+            {
+                kind: 'note',
+                tone: 'info',
+                text: '**New version from PayGate?** In `chrome://extensions` click **Remove** on the old one, unzip the new zip and **Load unpacked** again (step 1). Then paste your token again (step 2).',
+            },
         ],
     },
     {

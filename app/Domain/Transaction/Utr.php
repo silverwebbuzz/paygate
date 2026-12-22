@@ -34,11 +34,13 @@ final class Utr
      * letters / digits (N, R, RC, CN…: banks differ), then digits, e.g.
      * HDFCN52026092812, SBINR52026092812345678, HDFCRC2026092812345678
      * (client 2026-11-18; two letters allowed after checking bank formats).
+     * Also a 16-character NEFT reference of 2 letters + 14 digits, as Axis
+     * Bank shows inward NEFT: IN42630652572907 (2026-12-22).
      */
-    public const BANK_REFERENCE_PATTERN = '/^(?=[A-Z0-9]{16,22}$)[A-Z]{4}[A-Z0-9]{1,2}[0-9]{10,17}$/';
+    public const BANK_REFERENCE_PATTERN = '/^(?=[A-Z0-9]{16,22}$)(?:[A-Z]{4}[A-Z0-9]{1,2}[0-9]{10,17}|[A-Z]{2}[0-9]{14})$/';
 
     /** The rule in words, for messages. */
-    public const RULE = 'A UTR is 12 digits for UPI / IMPS, or the NEFT / RTGS bank reference (16–22 characters: 4-letter bank code, then letters / digits, e.g. HDFCN52026092812).';
+    public const RULE = 'A UTR is 12 digits for UPI / IMPS, or the NEFT / RTGS bank reference (16–22 characters: 4-letter bank code, then letters / digits, e.g. HDFCN52026092812; or 2 letters + 14 digits, e.g. IN42630652572907).';
 
     public const MESSAGE = 'Enter the 12-digit UTR, or the NEFT / RTGS reference from your bank statement (e.g. HDFCN52026092812). Other letters or text are not accepted.';
 
