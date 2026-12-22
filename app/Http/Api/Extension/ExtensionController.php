@@ -45,7 +45,7 @@ class ExtensionController extends Controller
             // What the branch chose in the extension: credits only or debits only.
             'bring' => ['nullable', 'in:credit,debit'],
             'page_host' => ['nullable', 'string', 'max:255'],
-            'page_numbers' => ['array', 'max:20'],
+            'page_numbers' => ['array', 'max:100'],
             'page_numbers.*' => ['string', 'max:40'],
             'rows' => ['required', 'array', 'min:2', 'max:'.ReceiveExtensionLines::MAX_ROWS],
             'rows.*' => ['array', 'max:40'],

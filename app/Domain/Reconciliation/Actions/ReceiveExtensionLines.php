@@ -147,18 +147,7 @@ class ReceiveExtensionLines
      */
     public static function accountProblem(PaymentAccount $account, array $pageNumbers): string
     {
-        $endings = collect($pageNumbers)
-            ->map(fn (string $number) => preg_replace('/\D/', '', $number) ?? '')
-            ->filter(fn (string $digits) => strlen($digits) >= 4)
-            ->map(fn (string $digits) => substr($digits, -4))
-            ->unique()->values();
-
-        if ($endings->isEmpty()) {
-            return __('Account number not seen on this page, so nothing was added. Open the statement page that shows the account number (ending :last4).', ['last4' => $account->account_number_last4]);
-        }
-
-        return __('This page is for account ending :seen, but you chose :label (ending :last4). Nothing was added. Click Stop watching, then watch again and pick the right account.', [
-            'seen' => $endings->implode(', '),
+        return __(':label (account ending :last4) is not shown on this page, so nothing was added. Open the statement of this account, or choose the right account in the extension.', [
             'label' => $account->label,
             'last4' => $account->account_number_last4,
         ]);

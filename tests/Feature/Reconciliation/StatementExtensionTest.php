@@ -223,7 +223,11 @@ class StatementExtensionTest extends TestCase
 
         $this->send($token, numbers: ['XXXXXXXX9999'])
             ->assertStatus(422)
-            ->assertJsonFragment(['This page is for account ending 9999, but you chose '.$this->account->label.' (ending 0001). Nothing was added. Click Stop watching, then watch again and pick the right account.']);
+            ->assertJsonFragment([$this->account->label.' (account ending 0001) is not shown on this page, so nothing was added. Open the statement of this account, or choose the right account in the extension.']);
+
+        // Many numbers on the page (account card, customer ID, phone…): one ending 0001 is enough.
+        $this->send($token, numbers: ['98765432', 'XXXXXX4813', '501004827100001'])->assertOk()->assertJsonPath('added', 1);
+        ExtensionLine::query()->delete();
 
         $this->send($token, numbers: [])->assertStatus(422);
         $this->assertSame(0, ExtensionLine::count());
