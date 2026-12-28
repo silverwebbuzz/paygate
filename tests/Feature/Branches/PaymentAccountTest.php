@@ -91,6 +91,22 @@ class PaymentAccountTest extends TestCase
         $this->assertStringNotContainsString('account_number_encrypted', (string) $audit->new_values);
     }
 
+    public function test_admin_search_finds_any_part_of_the_upi_id_and_account_number()
+    {
+        $account = $this->add(['account_number' => '7016830395', 'upi_id' => 'paytm.s43rmy8@pty']);
+        $this->add(['label' => 'Other', 'account_number' => '999988887777', 'upi_id' => 'someone@okaxis']);
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        $found = fn (string $search) => collect($this->actingAs($admin)->get(route('admin.accounts.index', ['search' => $search]))
+            ->assertOk()->inertiaProps('accounts.data'))->pluck('id')->all();
+
+        foreach (['43rm', '43rmy', 'rmy8', 'paytm', 'S43RMY8', '@pty', 'paytm.s43rmy8@pty', '70168', '1683', '0395', '7016 8303', '7016830395'] as $search) {
+            $this->assertSame([$account->id], $found($search), $search);
+        }
+
+        $this->assertSame([], $found('43rmx'));
+        $this->assertSame([], $found('---'));
+    }
+
     public function test_the_qr_code_comes_with_upi()
     {
         $account = $this->add(['is_qr_enabled' => false]);
