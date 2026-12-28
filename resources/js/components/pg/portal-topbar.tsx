@@ -4,7 +4,6 @@ import {
     PanelLeft,
     Rows3,
     Rows4,
-    Search,
     Sun,
     Volume2,
     VolumeX,
@@ -15,6 +14,7 @@ import { useRequestSound } from '@/hooks/use-request-sound';
 import type { Density } from '@/hooks/use-density';
 import { cn } from '@/lib/utils';
 import { AlertBell } from './alert-bell';
+import { GlobalSearch } from './global-search';
 
 export function PortalTopbar({
     portalLabel,
@@ -77,18 +77,7 @@ export function PortalTopbar({
                 ))}
             </div>
 
-            <div
-                className="ml-auto flex h-8 max-w-[340px] min-w-0 flex-[1_1_200px] items-center gap-2 rounded-lg border border-ln bg-sf2 px-2.5 text-tx3 max-md:hidden"
-                title="Global search arrives with transactions (Phase 7)"
-            >
-                <Search className="size-3.5 flex-none" />
-                <span className="flex-1 truncate text-[12.5px]">
-                    Search txn ID, UTR, order ID, partner…
-                </span>
-                <kbd className="rounded border border-ln bg-sf px-1.5 font-mono text-[10.5px]">
-                    ⌘K
-                </kbd>
-            </div>
+            <GlobalSearch />
 
             <span
                 className={cn(

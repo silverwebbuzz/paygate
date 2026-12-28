@@ -5,6 +5,7 @@ use App\Http\Shared\Files\FileController;
 use App\Http\Shared\Legal\LegalPageController;
 use App\Http\Shared\Notifications\NotificationController;
 use App\Http\Shared\Notifications\RequestPulseController;
+use App\Http\Shared\Search\GlobalSearchController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +36,9 @@ Route::middleware(['auth'])->group(function () {
     // The bell: mark alerts read.
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+
+    // The top bar's search box (deposits, withdrawals, partners).
+    Route::get('search', GlobalSearchController::class)->middleware(['two-factor.required', 'throttle:120,1'])->name('search');
 
     // The deposit / withdrawal request sound: polled by every portal page.
     Route::get('notifications/pulse', RequestPulseController::class)->name('notifications.pulse');
