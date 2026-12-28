@@ -12,9 +12,10 @@ import { ViewTabs } from '@/components/pg/filter-bar';
 import { FormDialog } from '@/components/pg/form-dialog';
 import { LimitsDialog } from '@/components/pg/limits-dialog';
 import type { LimitValues } from '@/components/pg/limits-dialog';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import { SimpleTable } from '@/components/pg/simple-table';
 import { StatusBadge } from '@/components/pg/status-badge';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime, formatRelative } from '@/lib/dates';
 import { formatLimit, formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -186,6 +187,11 @@ export default function BranchesIndex({
             ),
         );
 
+    // Today's volumes move all day; not while a panel or form is open.
+    useAutoRefresh(['branches', 'counts'], {
+        paused: openId !== null || limitsBranch !== null || topupOpen,
+    });
+
     const openBranch = (id: string) => {
         setOpenId(id);
         setTab('overview');
@@ -221,6 +227,9 @@ export default function BranchesIndex({
 
             <PageHeader
                 title="Branches"
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description={`${counts.all ?? 0} branches · ${counts.active ?? 0} active. Limits, commissions and volumes for today (India time).`}
                 actions={
                     <>

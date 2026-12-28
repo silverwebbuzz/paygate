@@ -4,8 +4,9 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Panel } from '@/components/pg/data-table';
 import { MultiSelect } from '@/components/pg/multi-select';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import { Segmented } from '@/components/pg/segmented';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import admin from '@/routes/admin';
@@ -119,6 +120,9 @@ export default function SettlementDashboard({
             { preserveState: false, preserveScroll: true },
         );
 
+    // Sums over the whole period: a little slower than the lists.
+    useAutoRefresh(['figures'], { every: 15000 });
+
     const keepPeriod: Record<string, string> =
         period.range === 'custom'
             ? {
@@ -133,6 +137,9 @@ export default function SettlementDashboard({
             <Head title={TITLES[side]} />
             <PageHeader
                 title={TITLES[side]}
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 15 s</LiveIndicator>
+                }
                 description={
                     portal === 'partner'
                         ? 'What moved on your balance in the period. Chargebacks count on the day Admin approved them; payout returns on the day the branch confirmed them.'

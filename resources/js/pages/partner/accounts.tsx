@@ -6,7 +6,8 @@ import type { AccountRow } from '@/components/pg/account-form-dialog';
 import { Panel } from '@/components/pg/data-table';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import accountsRoutes from '@/routes/partner/accounts';
 
 type Props = {
@@ -44,6 +45,8 @@ export default function PartnerAccounts({ accounts }: Props) {
     const banks = live.filter((a) => a.is_bank_enabled).length;
     const upis = live.filter((a) => a.is_upi_enabled).length;
 
+    useAutoRefresh(['accounts']);
+
     // Only Active / Inactive and a search: no dates (client request 2026-12-11).
     const [view, setView] = useState<View>('all');
     const [search, setSearch] = useState('');
@@ -61,6 +64,9 @@ export default function PartnerAccounts({ accounts }: Props) {
 
             <PageHeader
                 title="Bank & UPI Accounts"
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description="Bank accounts and UPI IDs assigned to you. Inactive ones stay here for 7 days, so you can check a customer’s payment slip against the time they became inactive."
                 actions={
                     <Link

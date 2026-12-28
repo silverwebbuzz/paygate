@@ -1,7 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { Panel } from '@/components/pg/data-table';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatLimit } from '@/lib/money';
 
 type Props = {
@@ -19,11 +20,16 @@ type Props = {
  * Partner portal: what can be withdrawn (the same figures as GET /v1/balance).
  */
 export default function Balance({ balance, limits, payouts_enabled }: Props) {
+    useAutoRefresh(['balance', 'limits', 'payouts_enabled']);
+
     return (
         <>
             <Head title="Balance" />
             <PageHeader
                 title="Balance"
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description="Money PayGate holds for you from your customers’ deposits (after fees), less payouts. Settled amounts are paid to you outside PayGate."
             />
 

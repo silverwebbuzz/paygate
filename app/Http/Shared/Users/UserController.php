@@ -20,6 +20,7 @@ use App\Http\Shared\Users\Requests\SetUserPasswordRequest;
 use App\Http\Shared\Users\Requests\StoreUserRequest;
 use App\Http\Shared\Users\Requests\UpdateUserRequest;
 use App\Http\Shared\Users\Requests\UserActionRequest;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,7 +108,7 @@ class UserController extends Controller
                 ->when($partnerIds !== [], fn (Builder $query) => $query->whereIn('partner_id', $partnerIds))
                 ->when($branchIds !== [], fn (Builder $query) => $query->orWhereIn('branch_id', $branchIds))))
             ->orderBy('name')
-            ->paginate(25)
+            ->paginate(ListPage::SIZE)
             ->withQueryString()
             ->through(fn (User $user) => [
                 'id' => $user->id,

@@ -8,6 +8,7 @@ use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Reporting\Period;
 use App\Http\Controller;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -39,7 +40,7 @@ class AuditLogController extends Controller
                 ->where(fn (Builder $query) => $period->apply($query, 'created_at'))
                 ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query->where('login', 'ilike', "%{$search}%")->orWhere('ip_address', $search)->orWhere('event', $search)))
                 ->latest('created_at')
-                ->paginate(50)
+                ->paginate(ListPage::SIZE)
                 ->withQueryString()
                 ->through(fn (SecurityLog $log) => [
                     'id' => $log->id,
@@ -59,7 +60,7 @@ class AuditLogController extends Controller
                     ->orWhere('request_id', $search)
                     ->orWhereHas('actor', fn (Builder $query) => $query->where('name', 'ilike', "%{$search}%")->orWhere('username', 'ilike', "%{$search}%"))))
                 ->latest('created_at')
-                ->paginate(50)
+                ->paginate(ListPage::SIZE)
                 ->withQueryString()
                 ->through(fn ($log) => $log instanceof AuditLog ? [
                     'id' => $log->id,

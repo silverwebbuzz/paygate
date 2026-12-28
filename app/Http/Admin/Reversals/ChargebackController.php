@@ -9,6 +9,7 @@ use App\Domain\Transaction\Models\Transaction;
 use App\Http\Controller;
 use App\Http\Shared\Transactions\ReversalDates;
 use App\Http\Shared\Transactions\TransactionController;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +47,7 @@ class ChargebackController extends Controller
                 ->orWhereHas('transaction', fn (Builder $query) => $query->where('reference', strtoupper($search))->orWhere('partner_transaction_id', $search))))
             ->with(['transaction.customer', 'partner', 'branch', 'requester', 'decider', 'proof'])
             ->orderByDesc($tab === 'requested' ? 'created_at' : 'decided_at')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $sameUtr = Chargeback::query()

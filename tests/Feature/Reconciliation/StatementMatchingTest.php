@@ -685,14 +685,14 @@ class StatementMatchingTest extends TestCase
         $oldest = ReconciliationCase::sole();
         $oldest->forceFill(['created_at' => now()->subDay()])->save();
 
-        foreach (range(1, 30) as $i) {
+        foreach (range(1, 100) as $i) {
             $this->addLine(['utr' => '', 'description' => "LINE {$i}", 'credit' => (string) (100 + $i)])->assertSessionHasNoErrors();
         }
 
         $this->actingAs($this->owner)->get(route('branch.cases.index', ['case' => $oldest->id]))
             ->assertInertia(fn ($page) => $page
                 ->component('reconciliation/cases')
-                ->count('cases.data', 30)
+                ->count('cases.data', 100)
                 ->where('selected_case.id', $oldest->id)
                 ->where('selected_case.reference', $oldest->reference));
 

@@ -9,9 +9,10 @@ import { EmptyState } from '@/components/pg/empty-state';
 import { Field, SelectInput, TextArea, TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FormDialog } from '@/components/pg/form-dialog';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import { Segmented } from '@/components/pg/segmented';
 import { StatusBadge } from '@/components/pg/status-badge';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -88,6 +89,10 @@ export default function Adjustments(props: Props) {
         row: Row;
         approve: boolean;
     }>(null);
+
+    useAutoRefresh(['items', 'counts'], {
+        paused: creating || deciding !== null,
+    });
 
     const columns: Column<Row>[] = [
         {
@@ -224,6 +229,9 @@ export default function Adjustments(props: Props) {
             <Head title="Adjustments" />
             <PageHeader
                 title="Adjustments"
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description="Partner top-ups, corrections and goodwill. One admin requests with a reason; a different admin approves before any balance changes. They appear in the next settlement."
                 actions={
                     <>

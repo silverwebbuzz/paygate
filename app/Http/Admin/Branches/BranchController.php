@@ -27,6 +27,7 @@ use App\Http\Admin\Branches\Requests\TopUpRequest;
 use App\Http\Controller;
 use App\Http\Shared\Audit\ActivityFeed;
 use App\Http\Shared\Requests\UpdateLimitsRequest;
+use App\Support\ListPage;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -63,7 +64,7 @@ class BranchController extends Controller
                 ->whereLike('name', "%{$search}%")
                 ->orWhereLike('code', "%{$search}%")))
             ->orderBy('name')
-            ->paginate(25)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $ids = $branches->getCollection()->pluck('id')->all();

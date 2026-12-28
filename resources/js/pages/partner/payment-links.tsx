@@ -7,9 +7,10 @@ import { DataTable, Panel } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
 import { Field, TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import { Segmented } from '@/components/pg/segmented';
 import { StatusBadge } from '@/components/pg/status-badge';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime } from '@/lib/dates';
 import { formatLimit, formatPaise } from '@/lib/money';
 import paymentLinks from '@/routes/partner/payment-links';
@@ -82,11 +83,22 @@ const STATES: Record<string, [string, string]> = {
  */
 export default function PaymentLinks(props: Props) {
     const { direction, filters, links, tabs } = props;
-    const created =
+    const flashLink =
         (usePage().flash as { created_link?: Created }).created_link ?? null;
     const [search, setSearch] = useState(filters.search);
     const [cancelling, setCancelling] = useState<LinkRow | null>(null);
     const [processing, setProcessing] = useState(false);
+
+    // The new link's box stays on screen: later refreshes carry no flash
+    // data and must not clear it.
+    const [created, setCreated] = useState(flashLink);
+    useEffect(() => {
+        if (flashLink) setCreated(flashLink);
+    }, [flashLink]);
+
+    // "My links" shows a payment as soon as it happens (client request
+    // 2026-12-28).
+    useAutoRefresh(['links']);
 
     const visit = (next: Partial<Props['filters'] & { direction: string }>) =>
         router.get(
@@ -117,6 +129,9 @@ export default function PaymentLinks(props: Props) {
             <Head title="Payment Links" />
             <PageHeader
                 title="Payment Links"
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description="Make a link for your customer, copy it and send it to them (WhatsApp, SMS…). The customer opens it and pays, or enters where to receive a withdrawal."
                 actions={
                     tabs.length > 1 ? (

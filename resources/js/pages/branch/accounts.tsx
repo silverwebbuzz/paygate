@@ -1,6 +1,6 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { History, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AccountActions } from '@/components/pg/account-actions';
 import { AccountFormDialog } from '@/components/pg/account-form-dialog';
 import type { AccountRow } from '@/components/pg/account-form-dialog';
@@ -10,6 +10,7 @@ import { Panel } from '@/components/pg/data-table';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { PageHeader } from '@/components/pg/page-header';
 import { PauseHelp } from '@/components/pg/pause-dialog';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import accountsRoutes from '@/routes/branch/accounts';
 
 type Props = {
@@ -30,16 +31,7 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
 
     // Live page: verification, status and today's usage update without a
     // reload. Paused while the add/edit form is open or the tab is hidden.
-    useEffect(() => {
-        if (editing) return;
-        const timer = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                router.reload({ only: ['accounts'] });
-            }
-        }, 5000);
-
-        return () => clearInterval(timer);
-    }, [editing]);
+    useAutoRefresh(['accounts'], { paused: editing !== null });
     const count = (status: string) =>
         accounts.filter((account) => account.status === status).length;
     const countVerification = (verification: string) =>

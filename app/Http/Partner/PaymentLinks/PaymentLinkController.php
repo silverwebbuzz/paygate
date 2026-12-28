@@ -8,6 +8,7 @@ use App\Domain\PaymentLink\Actions\CancelPaymentLink;
 use App\Domain\PaymentLink\Actions\CreatePaymentLink;
 use App\Domain\PaymentLink\Models\PaymentLink;
 use App\Http\Controller;
+use App\Support\ListPage;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,7 @@ class PaymentLinkController extends Controller
                 ->orWhereLike('reference', "%{$search}%")))
             ->when($state !== null, fn (Builder $query) => $this->whereState($query, $state))
             ->latest()
-            ->paginate(25)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         return Inertia::render('partner/payment-links', [

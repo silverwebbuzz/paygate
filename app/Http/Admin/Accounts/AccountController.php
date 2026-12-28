@@ -18,6 +18,7 @@ use App\Http\Controller;
 use App\Http\Shared\Accounts\AccountPresenter;
 use App\Http\Shared\Accounts\PauseInput;
 use App\Http\Shared\Accounts\PaymentAccountRequest;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,7 +71,7 @@ class AccountController extends Controller
                 ->orWhereIn('id', $this->idsByNumber($search))))
             ->orderByRaw("CASE WHEN verification = 'pending' THEN 0 ELSE 1 END")
             ->orderBy('label')
-            ->paginate(50)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $revealId = $request->query('reveal');

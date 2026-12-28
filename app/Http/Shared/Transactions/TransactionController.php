@@ -13,6 +13,7 @@ use App\Domain\Transaction\Models\Transaction;
 use App\Domain\Webhook\Actions\ResendWebhook;
 use App\Domain\Webhook\Models\WebhookEvent;
 use App\Http\Controller;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -133,7 +134,7 @@ class TransactionController extends Controller
             ->when($search !== '', fn (Builder $query) => self::search($query, $search))
             // Latest activity first: finished ones by when they finished.
             ->orderByRaw('COALESCE(decided_at, created_at) DESC')
-            ->paginate(25)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $counts = $base()->toBase()->selectRaw('status, count(*) as total, sum(amount) as amount')->groupBy('status')->get();

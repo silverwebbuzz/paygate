@@ -12,6 +12,7 @@ use App\Domain\Network\Actions\UpdateMapping;
 use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
 use App\Http\Controller;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class MappingController extends Controller
             ->orderBy('partners.code')
             ->orderBy('branches.code')
             ->select('partner_branch_mappings.*')
-            ->paginate(50)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         return Inertia::render('admin/mappings/index', [

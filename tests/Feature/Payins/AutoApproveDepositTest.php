@@ -307,6 +307,65 @@ class AutoApproveDepositTest extends TestCase
         $this->assertSame('wrong_branch', ReconciliationCase::sole()->type->value);
     }
 
+    public function test_an_offline_partners_deposit_moves_to_the_account_with_the_money_and_is_approved()
+    {
+        // Client request 2026-12-28: same UTR and amount are enough for an
+        // offline partner, even if this customer was never given the account.
+        $this->partner->update(['partner_type' => 'offline']);
+        $payin = $this->depositAtFirstBranch();
+
+        $this->addLine($this->paidOperator, $this->paidAccount)->assertSessionHasNoErrors();
+
+        $payin->refresh();
+        $this->assertSame('success', $payin->status);
+        $this->assertSame($this->paidBranch->id, $payin->branch_id);
+        $this->assertSame($this->paidAccount->id, $payin->payment_account_id);
+        $this->assertSame('reconciled', $this->line()->status);
+        $this->assertSame('resolved', ReconciliationCase::sole()->status);
+    }
+
+    public function test_an_offline_customers_second_link_on_another_account_of_the_branch_is_approved()
+    {
+        // Client report 2026-12-28 (UTR 672855226901): ₹20,000 link on one
+        // account, ₹21,000 received there; declined; the new ₹21,000 link
+        // (another customer id, no mobile) was given the other account.
+        $this->partner->update(['partner_type' => 'offline']);
+        $second = $this->activeAccount($this->branch);
+        $give = function (PaymentAccount $on, PaymentAccount $off, int $amount, string $customer): Transaction {
+            $this->paidAccount->update(['status' => 'inactive']);
+            $off->update(['status' => 'inactive']);
+            $on->update(['status' => 'active']);
+            $payin = $this->submittedPayin(['amount' => $amount, 'customer' => ['id' => $customer, 'name' => 'Santhosh']], self::UTR);
+            $off->update(['status' => 'active']);
+
+            return $payin->refresh();
+        };
+
+        $first = $give($this->account, $second, 2000000, 'link:ONE');
+        $this->addLine($this->operator, $this->account, credit: '21000')->assertSessionHasNoErrors();
+        $this->assertSame('amount_mismatch', ReconciliationCase::sole()->type->value);
+        $this->actingAs($this->operator)->post(route('branch.deposits.decline', $first), ['reason_code' => 'wrong_amount'])->assertSessionHasNoErrors();
+
+        $new = $give($second, $this->account, 2100000, 'link:TWO');
+
+        $this->assertSame('rejected', $first->refresh()->status);
+        $this->assertSame('success', $new->status);
+        $this->assertSame($this->account->id, $new->payment_account_id);
+        $this->assertSame($new->id, $this->line()->transaction_id);
+        $this->assertSame('resolved', ReconciliationCase::sole()->status);
+    }
+
+    public function test_an_offline_partners_deposit_of_another_amount_is_still_not_approved()
+    {
+        $this->partner->update(['partner_type' => 'offline']);
+        $payin = $this->depositAtFirstBranch(amount: 1000000);
+
+        $this->addLine($this->paidOperator, $this->paidAccount, credit: '5000')->assertSessionHasNoErrors();
+
+        $this->assertSame('payment_submitted', $payin->refresh()->status);
+        $this->assertSame('amount_mismatch', ReconciliationCase::sole()->type->value);
+    }
+
     public function test_a_different_amount_moves_to_the_branch_with_the_money_even_if_never_given_its_account()
     {
         // Client request 2026-11-19: ₹500 reached the paid branch with this

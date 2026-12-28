@@ -12,6 +12,7 @@ use App\Domain\Settlement\Actions\RecordSettlementPayment;
 use App\Domain\Settlement\Models\Settlement;
 use App\Domain\Settlement\Models\SettlementPayment;
 use App\Http\Controller;
+use App\Support\ListPage;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,7 +57,7 @@ class SettlementController extends Controller
             ->with(['partner', 'branch', 'calculator'])
             ->orderByDesc('period_end')
             ->orderBy('reference')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $current = Settlement::query()->current()->whereIn('id', collect($items->items())->pluck('id'))->pluck('id')->flip();

@@ -11,6 +11,7 @@ use App\Domain\Reporting\Period;
 use App\Http\Controller;
 use App\Support\ApiEnvironment;
 use App\Support\Hosts;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -67,7 +68,7 @@ class ApiLogController extends Controller
                 ->orWhere('error_code', $search)
                 ->orWhereLike('path', "%{$search}%")))
             ->latest('created_at')
-            ->paginate(50)
+            ->paginate(ListPage::SIZE)
             ->withQueryString()
             ->through(fn (ApiRequestLog $log) => [
                 'id' => $log->id,

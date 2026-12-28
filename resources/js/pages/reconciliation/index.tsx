@@ -6,6 +6,7 @@ import type { Column } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
+import { LiveIndicator } from '@/components/pg/page-header';
 import { PaymentHubHeader } from '@/components/pg/payment-hub';
 import { PeriodFilter, periodQuery } from '@/components/pg/period-filter';
 import type { PeriodValue } from '@/components/pg/period-filter';
@@ -13,6 +14,7 @@ import { TransactionDrawer } from '@/components/pg/transaction-drawer';
 import type { TxnDetail, TxnRow } from '@/components/pg/transaction-drawer';
 import { TxnFilters } from '@/components/pg/txn-filters';
 import type { TxnFilterValues } from '@/components/pg/txn-filters';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
@@ -95,6 +97,8 @@ export default function Reconciliation(props: Props) {
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
+
+    useAutoRefresh(['items', 'summary', 'open_cases', 'hub']);
 
     const openTxn = (id: string) => {
         setOpenId(id);
@@ -192,6 +196,10 @@ export default function Reconciliation(props: Props) {
             <PaymentHubHeader
                 hub={props.hub}
                 view="utr"
+                live
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description={
                     direction === 'payin'
                         ? 'Approved deposits and the bank statement line that confirms each one. A deposit with no line either isn’t in an entered statement yet, or its approval needs a second look.'

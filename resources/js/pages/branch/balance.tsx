@@ -1,9 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { Panel } from '@/components/pg/data-table';
 import { KpiGrid, StatTile } from '@/components/pg/kpi-card';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import { SimpleTable } from '@/components/pg/simple-table';
 import { StatusBadge } from '@/components/pg/status-badge';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import branch from '@/routes/branch';
@@ -33,11 +34,16 @@ const owed = (value: number) =>
  * partner it collects for.
  */
 export default function BranchBalance({ positions, total, latest }: Props) {
+    useAutoRefresh(['positions', 'total', 'latest']);
+
     return (
         <>
             <Head title="Branch Balance" />
             <PageHeader
                 title="Branch Balance"
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description="Deposits you received (less your commission) are owed to PayGate; payouts you paid (plus your commission) are owed to you. Settlements move this toward zero."
             />
 

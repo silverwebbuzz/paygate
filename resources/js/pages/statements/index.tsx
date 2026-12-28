@@ -41,6 +41,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { formatPaise, rupeesInput } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
@@ -211,21 +212,13 @@ export default function Statements(props: Props) {
     }, []);
 
     // Live: lines get matched and approved in the background (auto-approve,
-    // the branch deciding), so pick up their new status every 15 s. Skipped
-    // while the tab is hidden; the open line's details refresh too.
-    useEffect(() => {
-        const timer = setInterval(() => {
-            if (document.hidden) return;
-            router.reload({
-                only: openId
-                    ? ['items', 'counts', 'kpis', 'hub', 'extension', 'detail']
-                    : ['items', 'counts', 'kpis', 'hub', 'extension'],
-                ...(openId ? { data: { line: openId } } : {}),
-            });
-        }, 15000);
-
-        return () => clearInterval(timer);
-    }, [openId]);
+    // the branch deciding), so pick up their new status every 5 s; the open
+    // line's details refresh too.
+    useAutoRefresh(
+        openId
+            ? ['items', 'counts', 'kpis', 'hub', 'extension', 'detail']
+            : ['items', 'counts', 'kpis', 'hub', 'extension'],
+    );
 
     const openLine = (id: string) => {
         setOpenId(id);
@@ -635,7 +628,7 @@ export default function Statements(props: Props) {
                 live
                 description="Record bank statement lines and reconcile them against pay-in transactions and branches."
                 eyebrow={
-                    <LiveIndicator>Live · refreshes every 15 s</LiveIndicator>
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
                 }
                 actions={
                     <>

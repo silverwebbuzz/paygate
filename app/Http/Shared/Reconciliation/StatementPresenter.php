@@ -14,6 +14,7 @@ use App\Domain\Transaction\Models\Transaction;
 use App\Http\Shared\Transactions\TransactionController;
 use App\Http\Shared\Transactions\TransactionPresenter;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Statement lines and reconciliation cases as the Admin and branch portals
@@ -23,6 +24,9 @@ class StatementPresenter
 {
     /** Relations entry() reads; eager-load them for lists. */
     public const WITH = ['paymentAccount', 'branch', 'creator', 'import.file', 'import.importer', 'transaction.branch', 'transaction.decider', 'transaction.partner', 'cases.transaction.branch'];
+
+    /** @var array<string, Collection<int, PaymentAccount>> */
+    private array $branchAccounts = [];
 
     public function __construct(private TransactionPresenter $transactions) {}
 
@@ -107,11 +111,14 @@ class StatementPresenter
             return [];
         }
 
-        return PaymentAccount::query()
+        // One query per branch, not per row of the list.
+        $accounts = $this->branchAccounts[$entry->branch_id] ??= PaymentAccount::query()
             ->where('branch_id', $entry->branch_id)
-            ->whereKeyNot($entry->payment_account_id)
             ->orderBy('label')
-            ->get()
+            ->get();
+
+        return $accounts
+            ->where('id', '!=', $entry->payment_account_id)
             ->map(fn (PaymentAccount $account) => [
                 'id' => $account->id,
                 'label' => $account->label,

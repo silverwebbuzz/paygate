@@ -21,6 +21,7 @@ import { TransactionDrawer } from '@/components/pg/transaction-drawer';
 import type { TxnDetail, TxnRow } from '@/components/pg/transaction-drawer';
 import { TxnFilters } from '@/components/pg/txn-filters';
 import type { TxnFilterValues } from '@/components/pg/txn-filters';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { formatDateTime, formatRelative } from '@/lib/dates';
 import { formatPaise, rupeesInput } from '@/lib/money';
@@ -64,7 +65,7 @@ type Props = {
     /** Open payouts of this tab created before the period (banner). */
     older?: OlderOpen;
     reasons: Record<string, string>;
-    /** Loaded when Admin opens "Move" (?move=<id>). */
+    /** Loaded when Admin opens "Move" (asked with ?move=<id>). */
     move_options?: MoveOption[];
     selected: string | null;
     detail?: TxnDetail | null;
@@ -134,15 +135,7 @@ export default function Payouts(props: Props) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
 
-    useEffect(() => {
-        if (tab !== 'to_pay' && tab !== 'paying') return;
-        const timer = setInterval(
-            () => router.reload({ only: ['items', 'tabs', 'hub'] }),
-            5000,
-        );
-
-        return () => clearInterval(timer);
-    }, [tab]);
+    useAutoRefresh(['items', 'tabs', 'hub']);
 
     const openPayout = (id: string) => {
         setOpenId(id);
@@ -162,9 +155,12 @@ export default function Payouts(props: Props) {
                         className="h-7 text-xs"
                         onClick={() => {
                             setDialog({ kind: 'reassign', payout });
+                            // Not in the page address: a refresh must stay
+                            // on the plain page (client report 2026-12-28).
                             router.reload({
                                 only: ['move_options'],
                                 data: { move: payout.id },
+                                preserveUrl: true,
                             });
                         }}
                     >
@@ -211,14 +207,10 @@ export default function Payouts(props: Props) {
             <PaymentHubHeader
                 hub={props.hub}
                 view="queue"
-                live={tab === 'to_pay' || tab === 'paying'}
+                live
                 description="Pay each customer from your bank, then record the transfer: UTR, date and proof. You may pay in parts (record each transfer); it completes when they add up. If you can’t pay, mark it so the partner can retry."
                 eyebrow={
-                    (tab === 'to_pay' || tab === 'paying') && (
-                        <LiveIndicator>
-                            Live · refreshes every 5 s
-                        </LiveIndicator>
-                    )
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
                 }
             />
 

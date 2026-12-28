@@ -9,6 +9,7 @@ import { Drawer } from '@/components/pg/drawer';
 import { EmptyState } from '@/components/pg/empty-state';
 import { Field, SelectInput, TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
+import { LiveIndicator } from '@/components/pg/page-header';
 import {
     OlderOpenBanner,
     PeriodFilter,
@@ -31,6 +32,7 @@ import type {
     StatementLine,
 } from '@/components/pg/reconciliation';
 import { StatusBadge } from '@/components/pg/status-badge';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
@@ -166,6 +168,11 @@ export default function Cases(props: Props) {
             router.reload({ only: ['candidates'] });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // Not while a case is open: its search and forms stay as they are.
+    useAutoRefresh(['cases', 'counts', 'kpis', 'hub'], {
+        paused: openId !== null,
+    });
 
     const openCase = (id: string) => {
         setOpenId(id);
@@ -333,6 +340,10 @@ export default function Cases(props: Props) {
             <PaymentHubHeader
                 hub={props.hub}
                 view="unsettled"
+                live={openId === null}
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description="Bank statement lines that didn’t match a transaction exactly (same UTR, amount and account). Link each to its transaction, or close it with the reason."
             />
 

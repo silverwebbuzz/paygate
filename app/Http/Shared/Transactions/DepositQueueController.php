@@ -13,6 +13,7 @@ use App\Domain\Transaction\Actions\DecidePayin;
 use App\Domain\Transaction\Actions\MovePayin;
 use App\Domain\Transaction\Models\Transaction;
 use App\Http\Controller;
+use App\Support\ListPage;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -72,7 +73,7 @@ class DepositQueueController extends Controller
             ->when($search !== '', fn (Builder $query) => TransactionController::search($query, $search))
             ->when(in_array($tab, ['approved', 'declined'], true), fn (Builder $query) => $query->orderByDesc('decided_at'))
             ->orderByDesc('created_at')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $selected = $request->query('txn');

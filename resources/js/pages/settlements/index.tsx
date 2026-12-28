@@ -11,10 +11,11 @@ import { Field, SelectInput, TextInput } from '@/components/pg/field';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FormDialog } from '@/components/pg/form-dialog';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import { Segmented } from '@/components/pg/segmented';
 import { SimpleTable } from '@/components/pg/simple-table';
 import { StatusBadge } from '@/components/pg/status-badge';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime } from '@/lib/dates';
 import { formatPaise, rupeesInput } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -188,6 +189,10 @@ export default function Settlements(props: Props) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    useAutoRefresh(['items', 'counts', 'kpis'], {
+        paused: calculating || paying !== null,
+    });
+
     const openRow = (id: string) => {
         setOpenId(id);
         router.reload({
@@ -343,6 +348,9 @@ export default function Settlements(props: Props) {
             <Head title={portal === 'partner' ? 'Settlements' : 'Settlement'} />
             <PageHeader
                 title={portal === 'partner' ? 'Settlements' : 'Settlement'}
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description={
                     portal === 'admin'
                         ? 'What each partner and branch and PayGate owe each other, per period. Money moves outside PayGate; record it here. Unpaid amounts carry forward.'

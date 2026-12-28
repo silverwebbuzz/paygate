@@ -19,6 +19,7 @@ import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { MultiSelect } from '@/components/pg/multi-select';
 import { PageHeader } from '@/components/pg/page-header';
 import { PauseHelp } from '@/components/pg/pause-dialog';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatLimit } from '@/lib/money';
 import accountsRoutes from '@/routes/admin/accounts';
 
@@ -61,16 +62,9 @@ export default function AdminAccounts({
 
     // Live page: new branch accounts and their usage show up without a
     // reload. Paused while a form or review is open or the tab is hidden.
-    useEffect(() => {
-        if (editing || reviewing) return;
-        const timer = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                router.reload({ only: ['accounts', 'counts'] });
-            }
-        }, 5000);
-
-        return () => clearInterval(timer);
-    }, [editing, reviewing]);
+    useAutoRefresh(['accounts', 'counts'], {
+        paused: editing !== null || reviewing !== null,
+    });
 
     const visit = (next: Partial<Props['filters']>) => {
         const query = Object.fromEntries(
@@ -234,6 +228,7 @@ export default function AdminAccounts({
                                         router.reload({
                                             only: ['reveal'],
                                             data: { reveal: account.id },
+                                            preserveUrl: true,
                                         });
                                     }}
                                 >

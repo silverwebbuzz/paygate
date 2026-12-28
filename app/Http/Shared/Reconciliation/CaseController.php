@@ -6,6 +6,7 @@ use App\Domain\Branch\Models\Branch;
 use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
+use App\Domain\Reconciliation\Actions\DeleteStatementEntry;
 use App\Domain\Reconciliation\Actions\ResolveCase;
 use App\Domain\Reconciliation\Enums\CaseType;
 use App\Domain\Reconciliation\Enums\Resolution;
@@ -15,6 +16,7 @@ use App\Domain\Transaction\Models\Transaction;
 use App\Http\Controller;
 use App\Http\Shared\Transactions\PaymentHub;
 use App\Http\Shared\Transactions\TransactionController;
+use App\Support\ListPage;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -63,12 +65,12 @@ class CaseController extends Controller
             'reconciliation_cases.created_at',
         ) : null;
 
-        $with = ['branch', 'resolver', 'transaction.branch', ...array_map(fn (string $relation) => 'entry.'.$relation, StatementPresenter::WITH)];
+        $with = ['branch', 'resolver', 'transaction.branch', 'entry' => fn ($query) => $query->withExists(DeleteStatementEntry::listCheck()), ...array_map(fn (string $relation) => 'entry.'.$relation, StatementPresenter::WITH)];
         $cases = $inTab($tab)
             ->when($type !== null, fn (Builder $query) => $query->where('type', $type->value))
             ->with($with)
             ->orderByDesc($tab === 'open' ? 'created_at' : 'resolved_at')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $rows = [];
@@ -109,7 +111,7 @@ class CaseController extends Controller
             'branches' => $actor->isType(UserType::Admin) ? Branch::query()->orderBy('name')->get(['id', 'code', 'name']) : [],
             'selected' => is_string($selected) ? $selected : null,
             // The case opened by link (Statements → Match) may not be on this
-            // page of the list (30 newest, current tab and filters): send it
+            // page of the list (the newest, current tab and filters): send it
             // on its own so its drawer still opens.
             'selected_case' => function () use ($selected, $actor, $with, $rows) {
                 if (! is_string($selected) || in_array($selected, array_column($rows, 'id'), true)) {

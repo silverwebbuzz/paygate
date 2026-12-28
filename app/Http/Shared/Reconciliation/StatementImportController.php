@@ -13,6 +13,7 @@ use App\Domain\Reconciliation\Import\ColumnMapping;
 use App\Domain\Reconciliation\Models\StatementImport;
 use App\Domain\Reporting\Period;
 use App\Http\Controller;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +51,7 @@ class StatementImportController extends Controller
             ->when(is_string($branch) && $branch !== '' && $actor->isType(UserType::Admin), fn (Builder $query) => $query->where('branch_id', $branch))
             ->when(is_string($account) && $account !== '', fn (Builder $query) => $query->where('payment_account_id', $account))
             ->orderByDesc('created_at')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $rows = [];

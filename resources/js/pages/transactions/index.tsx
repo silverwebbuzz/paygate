@@ -43,6 +43,7 @@ import type {
     ReversalDatesValue,
 } from '@/components/pg/reversal-date-filter';
 import type { TxnFilterValues } from '@/components/pg/txn-filters';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
@@ -319,18 +320,15 @@ export default function Transactions({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
 
-    // All deposits / All withdrawals, first page: new transactions appear
-    // without reloading (skipped while the browser tab is hidden).
-    const live = hub !== null && !transactions.prev_page_url;
-    useEffect(() => {
-        if (!live) return;
-        const timer = setInterval(() => {
-            if (document.hidden) return;
-            router.reload({ only: ['transactions', 'summary', 'hub'] });
-        }, 5000);
-
-        return () => clearInterval(timer);
-    }, [live]);
+    // First page: new transactions appear without reloading. Also the
+    // Chargebacks and Payout returns pages (client request 2026-12-28).
+    const live = !transactions.prev_page_url;
+    useAutoRefresh(
+        hub
+            ? ['transactions', 'summary', 'hub']
+            : ['transactions', 'summary', 'cases'],
+        { paused: !live },
+    );
 
     useEffect(() => {
         if (selected && !detail) router.reload({ only: ['detail'] });
@@ -540,6 +538,13 @@ export default function Transactions({
                     <PageHeader
                         title={title}
                         description={description}
+                        eyebrow={
+                            live && (
+                                <LiveIndicator>
+                                    Live · refreshes every 5 s
+                                </LiveIndicator>
+                            )
+                        }
                         actions={
                             <>
                                 {portal === 'admin' && (

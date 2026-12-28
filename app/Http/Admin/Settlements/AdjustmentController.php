@@ -10,6 +10,7 @@ use App\Domain\Reconciliation\Models\ReconciliationCase;
 use App\Domain\Settlement\Actions\ManageAdjustment;
 use App\Domain\Settlement\Models\Adjustment;
 use App\Http\Controller;
+use App\Support\ListPage;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class AdjustmentController extends Controller
             ->where('status', $tab)
             ->with(['partner', 'branch', 'requester', 'approver', 'case'])
             ->orderByDesc('created_at')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $rows = [];

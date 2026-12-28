@@ -32,6 +32,10 @@ use Illuminate\Validation\ValidationException;
  *    really was given this account in the last day (an earlier deposit, or
  *    before "Get different details"). Otherwise the UTR may be someone
  *    else's typed in by a fraudster, so Admin decides (Wrong branch case).
+ *    Offline partners (payment links) don't need that check (client
+ *    request 2026-12-28): their links often carry no mobile number, so one
+ *    customer looks like a new one on every link. Same UTR and same amount
+ *    are enough; the deposit goes to the branch and account of the line.
  *
  * A different amount (client request 2026-11-17): the customer paid ₹500
  * into this account on one request, then typed the UTR on a new ₹1,000
@@ -202,7 +206,8 @@ class AutoApproveDeposit
 
         // Same amount: moved only to be approved, so the customer must really
         // have been given this account (else Admin decides: Wrong branch).
-        if (! $this->wasGiven($payin, $account->id)) {
+        // Not asked for offline partners (client request 2026-12-28).
+        if (! $payin->partner->isOffline() && ! $this->wasGiven($payin, $account->id)) {
             return null;
         }
 

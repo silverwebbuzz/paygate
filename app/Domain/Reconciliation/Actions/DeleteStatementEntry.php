@@ -6,7 +6,9 @@ use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Reconciliation\Models\ReconciliationCase;
 use App\Domain\Reconciliation\Models\StatementEntry;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -67,9 +69,34 @@ class DeleteStatementEntry
         return in_array($entry->status, self::DELETABLE, true)
             && $entry->transaction_id === null
             && $entry->payout_payment_id === null
-            && ! $entry->cases()->where(fn (Builder $cases) => $cases
-                ->where('status', 'resolved')
-                ->orWhereExists(fn ($query) => $query->selectRaw('1')->from('adjustments')->whereColumn('adjustments.case_id', 'reconciliation_cases.id')))
-                ->exists();
+            && ! ($entry->hasAttribute('has_used_case')
+                ? (bool) $entry->getAttribute('has_used_case')
+                : self::usedCases($entry->cases()->getQuery())->exists());
+    }
+
+    /**
+     * For lists: answers deletable() for every line in the one list query,
+     * instead of one query per line.
+     *
+     * @return array<string, Closure>
+     */
+    public static function listCheck(): array
+    {
+        return ['cases as has_used_case' => fn (Builder $cases) => self::usedCases($cases)];
+    }
+
+    /**
+     * Cases that were resolved, or used by a settlement adjustment.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $cases
+     * @return Builder<TModel>
+     */
+    private static function usedCases(Builder $cases): Builder
+    {
+        return $cases->where(fn (Builder $cases) => $cases
+            ->where('status', 'resolved')
+            ->orWhereExists(fn ($query) => $query->selectRaw('1')->from('adjustments')->whereColumn('adjustments.case_id', 'reconciliation_cases.id')));
     }
 }

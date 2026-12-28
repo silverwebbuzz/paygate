@@ -27,6 +27,7 @@ use App\Http\Admin\Partners\Requests\PartnerRequest;
 use App\Http\Controller;
 use App\Http\Shared\Audit\ActivityFeed;
 use App\Http\Shared\Requests\UpdateLimitsRequest;
+use App\Support\ListPage;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -60,7 +61,7 @@ class PartnerController extends Controller
                 ->whereLike('name', "%{$search}%")
                 ->orWhereLike('code', "%{$search}%")))
             ->orderBy('name')
-            ->paginate(25)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $rates = $this->rates->currentForMany('partner', $partners->getCollection()->pluck('id')->all(), 'partner');

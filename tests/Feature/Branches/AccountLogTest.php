@@ -262,14 +262,14 @@ class AccountLogTest extends TestCase
         $this->assertStringContainsString('Checked by ops', $csv);
     }
 
-    public function test_the_log_is_grouped_by_account_most_recently_changed_first_twenty_a_page()
+    public function test_the_log_is_grouped_by_account_most_recently_changed_first_a_hundred_a_page()
     {
         $first = $this->activeAccount('Account 00', '5010 0482 700000');
-        $this->travel(1)->minutes();
+        $this->travel(2)->seconds();
 
-        foreach (range(1, 20) as $n) {
+        foreach (range(1, 100) as $n) {
             $this->activeAccount(sprintf('Account %02d', $n), sprintf('5010 0482 7%05d', $n));
-            $this->travel(1)->minutes();
+            $this->travel(2)->seconds();
         }
 
         // The first account changes last: it comes first, with all its changes.
@@ -277,13 +277,13 @@ class AccountLogTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.accounts.logs.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('accounts.total', 21)
+                ->where('accounts.total', 101)
                 ->where('accounts.prev_page_url', null)
                 ->where('accounts.next_page_url', fn ($url) => is_string($url))
-                ->where('logs.total', 64)
-                // 20 accounts on the page (newest change first; the page groups
+                ->where('logs.total', 304)
+                // 100 accounts on the page (newest change first; the page groups
                 // them), with all 4 changes of the first account.
-                ->where('logs.data', fn ($rows) => collect($rows)->pluck('account_id')->unique()->count() === 20
+                ->where('logs.data', fn ($rows) => collect($rows)->pluck('account_id')->unique()->count() === 100
                     && $rows[0]['account_id'] === $first->id && $rows[0]['event'] === 'deactivated'
                     && collect($rows)->where('account_id', $first->id)->count() === 4
                     && collect($rows)->firstWhere('event', 'created')['changes'] !== []));

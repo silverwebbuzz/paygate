@@ -8,6 +8,7 @@ use App\Domain\Network\Models\PartnerBranchMapping;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\Reporting\Period;
 use App\Http\Controller;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -64,7 +65,7 @@ class OrganisationActivityController extends Controller
             ])])
             ->latest('created_at')
             ->orderByDesc('id')
-            ->paginate(50)
+            ->paginate(ListPage::SIZE)
             ->withQueryString()
             ->through(fn (AuditLog $log) => $this->row($log, $kind));
 

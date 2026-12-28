@@ -10,6 +10,7 @@ use App\Domain\Partner\Models\Partner;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
 use App\Domain\Reporting\Period;
 use App\Http\Controller;
+use App\Support\ListPage;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -57,9 +58,6 @@ class AccountLogController extends Controller
 
     private const NOT_ACTIVE = ['inactive', 'paused', 'disabled'];
 
-    /** Accounts per page of the log (each with all its changes). */
-    private const ACCOUNTS_PER_PAGE = 20;
-
     /** Matches no branch: a partner with no mapped branch sees nothing. */
     private const NONE = '00000000-0000-0000-0000-000000000000';
 
@@ -87,7 +85,7 @@ class AccountLogController extends Controller
             ->groupBy('subject_id')
             ->orderByDesc('last_at')
             ->orderBy('subject_id')
-            ->paginate(self::ACCOUNTS_PER_PAGE)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
         $rows = (clone $base)
             ->whereIn('subject_id', collect($accounts->items())->pluck('subject_id')->all())

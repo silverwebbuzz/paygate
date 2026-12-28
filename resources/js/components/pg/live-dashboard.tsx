@@ -1,6 +1,7 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatRelative } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import { TONE_CLASSES, statusStyle } from '@/lib/status';
@@ -171,17 +172,16 @@ export function LiveDashboard({
     const { permissions } = usePage().props.auth;
     const [, tick] = useState(0);
 
+    // Partners see their payments at once (client request 2026-12-28);
+    // Admin and branch figures cover far more rows.
+    useAutoRefresh(['metrics', 'overview'], {
+        every: portal === 'partner' ? 5000 : 30000,
+    });
+
     useEffect(() => {
-        const refresh = setInterval(
-            () => router.reload({ only: ['metrics', 'overview'] }),
-            30000,
-        );
         const clock = setInterval(() => tick((n) => n + 1), 5000);
 
-        return () => {
-            clearInterval(refresh);
-            clearInterval(clock);
-        };
+        return () => clearInterval(clock);
     }, []);
 
     const o = metrics.outcome;

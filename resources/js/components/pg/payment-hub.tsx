@@ -1,8 +1,8 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/pg/page-header';
 import { StatementEntryBar } from '@/components/pg/statement-entry';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { HUB_TITLES, hubViews, visibleHubViews } from '@/lib/payment-hub';
 import type { HubProps, HubView } from '@/lib/payment-hub';
 import { cn } from '@/lib/utils';
@@ -43,15 +43,7 @@ export function PaymentHubHeader({
         hubViews(portal, hub.kind).find((item) => item.key === view);
     const title = HUB_TITLES[hub.kind];
 
-    useEffect(() => {
-        if (live) return;
-        const timer = setInterval(() => {
-            if (document.hidden) return;
-            router.reload({ only: ['hub'] });
-        }, 5000);
-
-        return () => clearInterval(timer);
-    }, [live]);
+    useAutoRefresh(['hub'], { paused: live });
 
     return (
         <>

@@ -11,6 +11,7 @@ use App\Domain\Platform\Models\ReasonCode;
 use App\Domain\Reporting\Period;
 use App\Domain\Transaction\Models\Transaction;
 use App\Http\Controller;
+use App\Support\ListPage;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -73,7 +74,7 @@ class PayoutQueueController extends Controller
             ->when($search !== '', fn (Builder $query) => TransactionController::search($query, $search))
             ->when(in_array($tab, ['paid', 'failed'], true), fn (Builder $query) => $query->orderByDesc('decided_at'))
             ->orderByDesc('created_at')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $rows = [];

@@ -27,6 +27,7 @@ import {
 import type { OlderOpen, PeriodValue } from '@/components/pg/period-filter';
 import { TxnFilters } from '@/components/pg/txn-filters';
 import type { TxnFilterValues } from '@/components/pg/txn-filters';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime, formatRelative } from '@/lib/dates';
 import { formatPaise, rupeesInput } from '@/lib/money';
 import type { HubProps } from '@/lib/payment-hub';
@@ -144,15 +145,7 @@ export default function Deposits(props: Props) {
     }, [search]);
 
     // A live queue: new customer submissions appear without reloading.
-    useEffect(() => {
-        if (tab !== 'pending' && tab !== 'hold') return;
-        const timer = setInterval(
-            () => router.reload({ only: ['items', 'tabs', 'hub'] }),
-            5000,
-        );
-
-        return () => clearInterval(timer);
-    }, [tab]);
+    useAutoRefresh(['items', 'tabs', 'hub']);
 
     const openTxn = (id: string) => {
         setOpenId(id);
@@ -161,7 +154,13 @@ export default function Deposits(props: Props) {
 
     const openMove = (txn: TxnRow) => {
         setDialog({ kind: 'move', txn });
-        router.reload({ only: ['move_options'], data: { move: txn.id } });
+        // Not in the page address: a refresh must stay on the plain page
+        // (client report 2026-12-28).
+        router.reload({
+            only: ['move_options'],
+            data: { move: txn.id },
+            preserveUrl: true,
+        });
     };
 
     const decisionButtons = (txn: TxnRow, compact = false) =>
@@ -228,14 +227,10 @@ export default function Deposits(props: Props) {
             <PaymentHubHeader
                 hub={props.hub}
                 view="queue"
-                live={tab === 'pending' || tab === 'hold'}
+                live
                 description="Check each payment in your bank, then approve it with the bank UTR, hold it, or decline it. Approving credits the partner at once."
                 eyebrow={
-                    (tab === 'pending' || tab === 'hold') && (
-                        <LiveIndicator>
-                            Live · refreshes every 5 s
-                        </LiveIndicator>
-                    )
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
                 }
                 actions={
                     <Segmented

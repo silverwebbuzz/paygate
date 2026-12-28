@@ -9,7 +9,7 @@ import type { Column } from '@/components/pg/data-table';
 import { EmptyState } from '@/components/pg/empty-state';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
-import { PageHeader } from '@/components/pg/page-header';
+import { LiveIndicator, PageHeader } from '@/components/pg/page-header';
 import {
     ReversalDateFilter,
     reversalDatesQuery,
@@ -22,6 +22,7 @@ import { StatusBadge } from '@/components/pg/status-badge';
 import { METHOD_LABELS } from '@/components/pg/transaction-drawer';
 import { TxnFilters } from '@/components/pg/txn-filters';
 import type { TxnFilterValues } from '@/components/pg/txn-filters';
+import { useAutoRefresh } from '@/hooks/use-auto-refresh';
 import { formatDateTime } from '@/lib/dates';
 import { formatPaise } from '@/lib/money';
 import adminChargebacks from '@/routes/admin/chargebacks';
@@ -134,6 +135,8 @@ export default function Chargebacks({
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [query]);
+
+    useAutoRefresh(['items', 'totals'], { paused: deciding !== null });
 
     const columns: Column<Row>[] = [
         {
@@ -331,6 +334,9 @@ export default function Chargebacks({
             <Head title="Chargebacks" />
             <PageHeader
                 title="Chargebacks"
+                eyebrow={
+                    <LiveIndicator>Live · refreshes every 5 s</LiveIndicator>
+                }
                 description="A customer’s bank took back an approved deposit. Branches raise them with the bank’s notice; approving books it today: the partner is debited the amount and the branch owes that much less. The deposit stays Success, and fees already earned stay earned."
             />
             <FigureGrid>

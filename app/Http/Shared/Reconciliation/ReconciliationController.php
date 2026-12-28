@@ -10,6 +10,7 @@ use App\Http\Controller;
 use App\Http\Shared\Transactions\PaymentHub;
 use App\Http\Shared\Transactions\TransactionController;
 use App\Http\Shared\Transactions\TransactionPresenter;
+use App\Support\ListPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -56,7 +57,7 @@ class ReconciliationController extends Controller
         $items = $inTab($tab)
             ->with(['partner', 'branch', 'paymentAccount', 'customer', 'beneficiary', 'statementEntry'])
             ->orderByDesc('succeeded_at')
-            ->paginate(30)
+            ->paginate(ListPage::SIZE)
             ->withQueryString();
 
         $rows = [];
