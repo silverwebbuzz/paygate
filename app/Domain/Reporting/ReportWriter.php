@@ -25,7 +25,18 @@ class ReportWriter
      */
     public function write(Report $report, Scope $scope, Period $period, array $filters, string $format, string $path): int
     {
-        $columns = $report->columns($scope);
+        return $this->writeRows($report->columns($scope), $report->rows($scope, $period, $filters), $format, $path);
+    }
+
+    /**
+     * Any list of rows (also the Deposit and Withdrawal lists' Download).
+     *
+     * @param  list<array{key: string, label: string, type: string}>  $columns
+     * @param  iterable<array<string, mixed>>  $rows
+     * @return int rows written
+     */
+    public function writeRows(array $columns, iterable $rows, string $format, string $path): int
+    {
         $header = array_column($columns, 'label');
         $count = 0;
 
@@ -38,7 +49,7 @@ class ReportWriter
             $plain = (new Style)->setFormat('0.00');
             $styles = array_map(fn (array $column) => in_array($column['type'], ['money', 'signed'], true) ? $plain : null, $columns);
 
-            foreach ($report->rows($scope, $period, $filters) as $row) {
+            foreach ($rows as $row) {
                 $writer->addRow(Row::fromValuesWithStyles(array_map(fn (array $column) => $this->cell($column['type'], $row[$column['key']] ?? null, true), $columns), null, array_filter($styles)));
                 $count++;
             }
@@ -55,10 +66,11 @@ class ReportWriter
         }
 
         fwrite($out, "\xEF\xBB\xBF"); // UTF-8 marker so Excel shows ₹ and names correctly
-        fputcsv($out, $header);
+        // The escape is given: left out, PHP 8.5 raises (and we log) a warning per line.
+        fputcsv($out, $header, escape: '');
 
-        foreach ($report->rows($scope, $period, $filters) as $row) {
-            fputcsv($out, array_map(fn (array $column) => $this->cell($column['type'], $row[$column['key']] ?? null, false), $columns));
+        foreach ($rows as $row) {
+            fputcsv($out, array_map(fn (array $column) => $this->cell($column['type'], $row[$column['key']] ?? null, false), $columns), escape: '');
             $count++;
         }
 

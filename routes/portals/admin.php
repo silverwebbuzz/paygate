@@ -53,6 +53,9 @@ Route::post('reports/export', [ReportController::class, 'export'])->middleware('
 // Transactions (all pay-ins) and the Manual Deposit queue of every branch.
 Route::get('transactions', [TransactionController::class, 'index'])->name('transactions.index');
 Route::get('transactions/payouts', [TransactionController::class, 'index'])->defaults('direction', 'payout')->name('transactions.payouts');
+// Download (Excel / CSV) of the list as filtered on the screen.
+Route::get('transactions/export', [TransactionController::class, 'export'])->middleware('throttle:20,1')->name('transactions.export');
+Route::get('transactions/payouts/export', [TransactionController::class, 'export'])->defaults('direction', 'payout')->middleware('throttle:20,1')->name('transactions.export-payouts');
 // Under chargebacks/ so Section rollout opens and closes it with Chargebacks.
 Route::post('chargebacks/payins/{transaction}', [ChargebackRequestController::class, 'store'])->name('transactions.chargeback');
 // Payout returns: raise for the partner; confirm / reject for the branch.

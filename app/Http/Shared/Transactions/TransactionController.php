@@ -3,6 +3,7 @@
 namespace App\Http\Shared\Transactions;
 
 use App\Domain\Branch\Models\Branch;
+use App\Domain\Core\Audit\Models\AuditLog;
 use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Partner\Models\Partner;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Pay-in lists: Admin › Transactions (all), Partner › Pay-in (own),
@@ -127,13 +129,7 @@ class TransactionController extends Controller
 
         $transactions = $base()
             ->with(self::ROW_RELATIONS)
-            ->when($group === 'chargeback', fn (Builder $query) => self::withChargeback($query, $actor))
-            ->when($group === 'return', fn (Builder $query) => $query->whereNotNull('return_status'))
-            ->when($group !== null && $group !== 'chargeback' && $group !== 'return', fn (Builder $query) => $query->whereIn('status', $groups[(string) $group] ?? []))
-            ->when($group === null && $search === '' && self::ONLY_IN_OWN_TAB[$direction] !== [], fn (Builder $query) => $query->whereNotIn('status', self::ONLY_IN_OWN_TAB[$direction]))
-            ->when($search !== '', fn (Builder $query) => self::search($query, $search))
-            // Latest activity first: finished ones by when they finished.
-            ->orderByRaw('COALESCE(decided_at, created_at) DESC')
+            ->tap(fn (Builder $query) => self::inTab($query, $direction, $group, $search, $actor))
             ->paginate(ListPage::SIZE)
             ->withQueryString();
 
@@ -170,6 +166,49 @@ class TransactionController extends Controller
         ]);
     }
 
+    /**
+     * Download on All deposits / All withdrawals (client request 2026-12-29):
+     * the whole list as filtered on the screen (tab, period, search, partner,
+     * branch), every page of it, as Excel or CSV. For roles that may export.
+     */
+    public function export(Request $request, TransactionExport $export): BinaryFileResponse
+    {
+        $direction = ($request->route()?->defaults['direction'] ?? 'payin') === 'payout' ? 'payout' : 'payin';
+        Gate::authorize($direction === 'payout' ? 'payouts.view' : 'payins.view');
+        Gate::authorize('reports.export');
+
+        $actor = $this->actor($request);
+        $format = $request->query('format') === 'csv' ? 'csv' : 'xlsx';
+        $extra = $direction === 'payin' ? 'chargeback' : 'return';
+        $extra = app(SectionRollout::class)->allows($actor, $actor->type->value.'/'.self::SECTION_PATHS[$extra]) ? $extra : null;
+        $status = $request->string('status')->toString();
+        $group = array_key_exists($status, self::STATUS_GROUPS[$direction]) || ($extra !== null && $status === $extra) ? $status : null;
+        $search = trim($request->string('search')->toString());
+        $filters = self::filters($request, $actor);
+        $period = Period::fromRequest($request);
+
+        $query = self::filtered(self::scoped($actor)->where('direction', $direction), $filters);
+        self::inPeriod($query, $period, self::WAITING[$direction]);
+        self::inTab($query, $direction, $group, $search, $actor);
+
+        [$path, $rows] = $export->write($query, $direction, $actor, $extra !== null, $format);
+
+        AuditLog::record('transactions.exported', $actor, [], [
+            'list' => $direction === 'payout' ? 'withdrawals' : 'deposits',
+            'format' => $format,
+            'rows' => $rows,
+            'period' => [$period->from->toIso8601String(), $period->to->toIso8601String()],
+            'filters' => ['status' => $group, 'search' => $search, ...$filters],
+        ], $actor);
+
+        $name = ($direction === 'payout' ? 'withdrawals-' : 'deposits-').implode('-to-', array_unique($period->dates())).'.'.$format;
+
+        return response()->download($path, $name, [
+            'Content-Type' => $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-store, private',
+        ])->deleteFileAfterSend();
+    }
+
     public function resendWebhook(Request $request, WebhookEvent $event, ResendWebhook $resend): RedirectResponse
     {
         Gate::authorize('webhooks.update');
@@ -182,6 +221,23 @@ class TransactionController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Webhook :type queued to send again.', ['type' => $event->event_type])]);
 
         return back();
+    }
+
+    /**
+     * The rows of one tab (none = All) matching the search, latest activity
+     * first: finished ones by when they finished. List and Download alike.
+     *
+     * @param  Builder<Transaction>  $query
+     */
+    private static function inTab(Builder $query, string $direction, ?string $group, string $search, User $actor): void
+    {
+        $query
+            ->when($group === 'chargeback', fn (Builder $query) => self::withChargeback($query, $actor))
+            ->when($group === 'return', fn (Builder $query) => $query->whereNotNull('return_status'))
+            ->when($group !== null && $group !== 'chargeback' && $group !== 'return', fn (Builder $query) => $query->whereIn('status', self::STATUS_GROUPS[$direction][(string) $group] ?? []))
+            ->when($group === null && $search === '' && self::ONLY_IN_OWN_TAB[$direction] !== [], fn (Builder $query) => $query->whereNotIn('status', self::ONLY_IN_OWN_TAB[$direction]))
+            ->when($search !== '', fn (Builder $query) => self::search($query, $search))
+            ->orderByRaw('COALESCE(decided_at, created_at) DESC');
     }
 
     /**

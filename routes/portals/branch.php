@@ -45,11 +45,14 @@ Route::controller(DepositQueueController::class)->prefix('deposits')->name('depo
     Route::post('{transaction}/not-in-bank', 'notInBank')->name('not-in-bank');
 });
 Route::get('payins', [TransactionController::class, 'index'])->name('payins.index');
+// Download (Excel / CSV) of the list as filtered on the screen.
+Route::get('payins/export', [TransactionController::class, 'export'])->middleware('throttle:20,1')->name('payins.export');
 // Chargeback: the customer's bank took back an approved deposit (Admin approves).
 // Chargebacks page and raising one: under chargebacks/ so Section rollout opens and closes them as one item.
 Route::get('chargebacks', [TransactionController::class, 'index'])->defaults('group', 'chargeback')->name('chargebacks.index');
 Route::post('chargebacks/payins/{transaction}', [ChargebackRequestController::class, 'store'])->name('payins.chargeback');
 Route::get('payout-history', [TransactionController::class, 'index'])->defaults('direction', 'payout')->name('payouts.history');
+Route::get('payout-history/export', [TransactionController::class, 'export'])->defaults('direction', 'payout')->middleware('throttle:20,1')->name('payouts.export');
 // Payout returns: a paid payout came back to the branch's bank (record, or confirm / reject what the partner raised).
 // Under payout-returns/ so Section rollout opens and closes them as one item.
 Route::get('payout-returns', [TransactionController::class, 'index'])->defaults('direction', 'payout')->defaults('group', 'return')->name('payout-returns.index');

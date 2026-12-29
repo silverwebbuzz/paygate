@@ -31,9 +31,12 @@ Route::get('profile', [BusinessProfileController::class, 'show'])->name('profile
 
 // The partner's pay-ins (status, timeline, webhooks + resend).
 Route::get('payins', [TransactionController::class, 'index'])->name('payins.index');
+// Download (Excel / CSV) of the list as filtered on the screen.
+Route::get('payins/export', [TransactionController::class, 'export'])->middleware('throttle:20,1')->name('payins.export');
 // Approved chargebacks on the partner's deposits (a Section rollout item).
 Route::get('chargebacks', [TransactionController::class, 'index'])->defaults('group', 'chargeback')->name('chargebacks.index');
 Route::get('payouts', [TransactionController::class, 'index'])->defaults('direction', 'payout')->name('payouts.index');
+Route::get('payouts/export', [TransactionController::class, 'export'])->defaults('direction', 'payout')->middleware('throttle:20,1')->name('payouts.export');
 // The customer says a paid payout never arrived: the branch checks and confirms.
 // Under payout-returns/ so Section rollout opens and closes them as one item.
 Route::get('payout-returns', [TransactionController::class, 'index'])->defaults('direction', 'payout')->defaults('group', 'return')->name('payout-returns.index');

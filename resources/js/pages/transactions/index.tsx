@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { RefreshCw, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PgButton } from '@/components/pg/button';
@@ -10,6 +10,7 @@ import { DataTable, Panel } from '@/components/pg/data-table';
 import { ReturnCell, ReturnDialog } from '@/components/pg/payout-return';
 import type { ReturnAction } from '@/components/pg/payout-return';
 import type { Column } from '@/components/pg/data-table';
+import { DownloadMenu } from '@/components/pg/download-menu';
 import { EmptyState } from '@/components/pg/empty-state';
 import { ViewTabs } from '@/components/pg/filter-bar';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
@@ -119,6 +120,20 @@ const LIST_ROUTE = {
         admin: admin.transactions.payouts,
         partner: partner.payouts.index,
         branch: branch.payouts.history,
+    },
+};
+
+/** Download (Excel / CSV) of the list as filtered on the screen. */
+const EXPORT_ROUTE = {
+    payin: {
+        admin: admin.transactions.export,
+        partner: partner.payins.export,
+        branch: branch.payins.export,
+    },
+    payout: {
+        admin: admin.transactions.exportPayouts,
+        partner: partner.payouts.export,
+        branch: branch.payouts.export,
     },
 };
 
@@ -248,6 +263,7 @@ export default function Transactions({
     cases = null,
     hub = null,
 }: Props) {
+    const { auth } = usePage().props;
     const [search, setSearch] = useState(filters.search);
     const [openId, setOpenId] = useState<string | null>(selected);
     // Closing the panel also takes its id out of the address (a refresh
@@ -311,6 +327,22 @@ export default function Transactions({
             },
         );
     };
+
+    // Every page of the list as filtered now (tab, period, search, partner,
+    // branch). For roles that may export.
+    const exportHref = (format: 'xlsx' | 'csv') =>
+        EXPORT_ROUTE[direction][portal]({
+            query: {
+                ...(period ? periodQuery(period) : {}),
+                ...(filters.status ? { status: filters.status } : {}),
+                ...(filters.search ? { search: filters.search } : {}),
+                partners: filters.partners,
+                branches: filters.branches,
+                format,
+            },
+        }).url;
+    const canExport =
+        page === null && auth.permissions.includes('reports.export');
 
     useEffect(() => {
         if (search === filters.search) return;
@@ -527,9 +559,17 @@ export default function Transactions({
                         )
                     }
                     actions={
-                        <PgButton onClick={() => router.reload()}>
-                            <RefreshCw className="size-3.5" /> Refresh
-                        </PgButton>
+                        <>
+                            {canExport && (
+                                <DownloadMenu
+                                    total={transactions.total}
+                                    href={exportHref}
+                                />
+                            )}
+                            <PgButton onClick={() => router.reload()}>
+                                <RefreshCw className="size-3.5" /> Refresh
+                            </PgButton>
+                        </>
                     }
                 />
             ) : (
