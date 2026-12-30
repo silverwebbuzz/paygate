@@ -14,7 +14,7 @@ import { PgButton } from './button';
 import { ProofLinks } from './chargeback';
 import { Field, SelectInput, TextArea, TextInput } from './field';
 import { FormDialog } from './form-dialog';
-import type { TxnPayoutReturn, TxnRow } from './transaction-drawer';
+import type { TxnPayment, TxnPayoutReturn, TxnRow } from './transaction-drawer';
 
 const STATES: Record<TxnPayoutReturn['status'], [string, Tone]> = {
     requested: ['Not received: to check', 'wn'],
@@ -28,6 +28,16 @@ export type ReturnAction =
     | { kind: 'record'; txn: TxnRow }
     | { kind: 'confirm'; txn: TxnRow }
     | { kind: 'reject'; txn: TxnRow };
+
+/** The payments reported as not received, when the payout was paid in parts. */
+function reportedParts(txn: TxnRow): TxnPayment[] {
+    const payments = txn.payments ?? [];
+    const reported = txn.payout_return?.reported ?? [];
+
+    return payments.length > 1
+        ? payments.filter((part) => reported.includes(part.id))
+        : [];
+}
 
 export function ReturnBadge({ status }: { status: TxnPayoutReturn['status'] }) {
     const [label, tone] = STATES[status];
@@ -129,6 +139,16 @@ export function ReturnCell({
             <span title={rt.decision_note ?? rt.reason ?? undefined}>
                 <ReturnBadge status={rt.status} />
             </span>
+            {rt.status !== 'approved' &&
+                reportedParts(txn).map((part) => (
+                    <div key={part.id} className="whitespace-nowrap">
+                        Not received <b>{formatPaise(part.amount)}</b>
+                        <span className="font-mono text-tx3">
+                            {' '}
+                            · UTR {part.utr}
+                        </span>
+                    </div>
+                ))}
             {returned > 0 && (
                 <div>
                     Came back <b>{formatPaise(returned)}</b>
@@ -212,6 +232,13 @@ function PayoutSummary({ txn }: { txn: TxnRow }) {
                 paid {formatDateTime(txn.decided_at)}
                 {txn.bank_utr ? ` · UTR ${txn.bank_utr}` : ''}
             </div>
+            {txn.payout_return?.status === 'requested' &&
+                reportedParts(txn).map((part) => (
+                    <div key={part.id} className="mt-1 text-xs">
+                        Not received: <b>{formatPaise(part.amount)}</b> · UTR{' '}
+                        {part.utr} · {formatDateTime(part.paid_at)}
+                    </div>
+                ))}
             {txn.payout_return?.reason && (
                 <div className="mt-2 text-xs text-tx2">
                     Raised: “{txn.payout_return.reason}”
@@ -231,7 +258,15 @@ function RaiseDialog({
     portal: UserType;
     onClose: () => void;
 }) {
-    const form = useForm({ reason: '' });
+    // Payments that haven't come back yet; with several, tick which are meant.
+    const open = (txn.payments ?? []).filter((part) => part.returned === null);
+    const form = useForm<{ reason: string; payment_ids: string[] }>({
+        reason: '',
+        payment_ids: open.length === 1 ? [open[0].id] : [],
+    });
+    const chosen = open.filter((part) =>
+        form.data.payment_ids.includes(part.id),
+    );
     const errors = form.errors as Record<string, string | undefined>;
     const url =
         portal === 'admin'
@@ -255,11 +290,67 @@ function RaiseDialog({
             {errors.transaction && (
                 <p className="text-xs text-er">{errors.transaction}</p>
             )}
+            {open.length > 1 && (
+                <fieldset className="flex flex-col gap-1.5 text-[13px]">
+                    <legend className="mb-1.5 text-[12.5px] font-medium text-tx2">
+                        Which payment was not received?
+                        <span aria-hidden="true" className="ml-0.5 text-er">
+                            *
+                        </span>
+                    </legend>
+                    {open.map((part) => (
+                        <label
+                            key={part.id}
+                            className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-ln px-3 py-2"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={form.data.payment_ids.includes(
+                                    part.id,
+                                )}
+                                onChange={(event) => {
+                                    form.clearErrors('payment_ids');
+                                    form.setData(
+                                        'payment_ids',
+                                        event.target.checked
+                                            ? [
+                                                  ...form.data.payment_ids,
+                                                  part.id,
+                                              ]
+                                            : form.data.payment_ids.filter(
+                                                  (id) => id !== part.id,
+                                              ),
+                                    );
+                                }}
+                            />
+                            <span>
+                                <b>{formatPaise(part.amount)}</b>
+                                <span className="block text-xs text-tx3">
+                                    UTR {part.utr} ·{' '}
+                                    {formatDateTime(part.paid_at)}
+                                </span>
+                            </span>
+                        </label>
+                    ))}
+                    {errors.payment_ids ? (
+                        <p className="text-xs text-er">{errors.payment_ids}</p>
+                    ) : (
+                        <p className="text-xs text-tx3">
+                            {chosen.length === 0
+                                ? 'Tick one or more.'
+                                : `${chosen.length} selected · ${formatPaise(chosen.reduce((sum, part) => sum + part.amount, 0))}`}
+                        </p>
+                    )}
+                </fieldset>
+            )}
+            {open.length <= 1 && errors.payment_ids && (
+                <p className="text-xs text-er">{errors.payment_ids}</p>
+            )}
             <Field
                 label="What the customer says"
                 required
                 error={errors.reason}
-                hint="E.g. which part didn’t arrive, the date, the customer’s bank."
+                hint="E.g. the date and the customer’s bank."
             >
                 <TextArea
                     required
@@ -290,7 +381,11 @@ function ConfirmDialog({
 }) {
     // Transfers that haven't come back yet (a payout may be paid in parts).
     const open = (txn.payments ?? []).filter((part) => part.returned === null);
-    const only = open.length === 1 ? open[0] : null;
+    const reported = record
+        ? []
+        : reportedParts(txn).filter((part) => part.returned === null);
+    // The reported one is chosen already; the branch may change it.
+    const only = open.length === 1 ? open[0] : (reported[0] ?? null);
     const rupees = (paise: number) =>
         (paise / 100).toFixed(2).replace(/\.00$/, '');
     const form = useForm<{
@@ -346,6 +441,11 @@ function ConfirmDialog({
                     label="Which transfer came back?"
                     required
                     error={errors.payout_payment_id}
+                    hint={
+                        reported.length > 1
+                            ? `${reported.length} payments were reported. Confirm one at a time: the others stay open for you to check next.`
+                            : undefined
+                    }
                 >
                     <SelectInput
                         required
@@ -367,6 +467,9 @@ function ConfirmDialog({
                             <option key={part.id} value={part.id}>
                                 {formatPaise(part.amount)} · UTR {part.utr} ·{' '}
                                 {formatDateTime(part.paid_at)}
+                                {reported.includes(part)
+                                    ? ' · reported not received'
+                                    : ''}
                             </option>
                         ))}
                     </SelectInput>

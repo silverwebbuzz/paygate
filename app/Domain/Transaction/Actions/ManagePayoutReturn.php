@@ -26,7 +26,8 @@ use Illuminate\Validation\ValidationException;
  * the payout was settled. The chargeback of a payout.
  *
  * - request: the partner (its customer says the money never arrived), or
- *   Admin for it, raises it on a successful payout. Nothing is booked.
+ *   Admin for it, raises it on a successful payout and ticks which
+ *   transfers didn't arrive (UX-88, 2026-12-30). Nothing is booked.
  * - confirm: the branch (or Admin, never the admin who raised it) picks
  *   the transfer that bounced (a payout may be paid in parts) and enters
  *   how much came back (full or part, up to that transfer), the date it
@@ -39,7 +40,10 @@ use Illuminate\Validation\ValidationException;
  * - reject: nothing is booked; it may be raised again.
  *
  * One open return per payout at a time, one confirmed return per transfer:
- * if a second transfer bounces later, the partner raises it again.
+ * if a second transfer bounces later, the partner raises it again. When
+ * several transfers were reported at once, confirming one opens a new
+ * return for the others by itself, so each is confirmed (its own amount and
+ * date) or rejected; rejecting closes all that are still open.
  *
  * What the partner then does for its customer (pay them, or have them ask
  * again) is up to the partner. The payout's status stays `success`;
@@ -49,9 +53,26 @@ class ManagePayoutReturn
 {
     public function __construct(private Ledger $ledger, private QueueWebhook $webhooks, private AlertDispatcher $alerts) {}
 
-    public function request(User $actor, Transaction $txn, ?string $reason = null): PayoutReturn
+    /**
+     * @param  list<string>  $paymentIds  the transfers that didn't arrive (may be empty when only one can be meant)
+     */
+    public function request(User $actor, Transaction $txn, ?string $reason = null, array $paymentIds = []): PayoutReturn
     {
-        $return = DB::transaction(fn () => $this->open($actor, $txn, $reason));
+        $return = DB::transaction(function () use ($actor, $txn, $reason, $paymentIds) {
+            $return = $this->open($actor, $txn, $reason);
+            $transfers = self::returnableTransfers($txn);
+            $reported = $paymentIds === [] && $transfers->count() === 1 ? $transfers : $transfers->whereIn('id', $paymentIds);
+
+            if ($reported->isEmpty()) {
+                throw ValidationException::withMessages(['payment_ids' => __('Choose which payment was not received.')]);
+            }
+
+            if ($paymentIds !== [] && $reported->count() !== count(array_unique($paymentIds))) {
+                throw ValidationException::withMessages(['payment_ids' => __('One of these payments isn’t part of :reference or already came back. Refresh the page and choose again.', ['reference' => $txn->reference])]);
+            }
+
+            return $this->report($return, $reported);
+        });
 
         $this->alerts->payoutReturnRequested($return, $txn, $actor);
 
@@ -103,6 +124,58 @@ class ManagePayoutReturn
         $this->alerts->payoutReturnDecided($rejected, $rejected->transaction);
 
         return $rejected;
+    }
+
+    /**
+     * Notes on the return which transfers were reported as not received.
+     *
+     * @param  Collection<int, PayoutPayment>  $transfers
+     */
+    private function report(PayoutReturn $return, Collection $transfers): PayoutReturn
+    {
+        $return->forceFill([
+            'reported_payment_ids' => $transfers->pluck('id')->values()->all(),
+            'reported_amount' => (int) $transfers->sum('amount'),
+        ])->save();
+
+        return $return;
+    }
+
+    /**
+     * One reported transfer is confirmed: the others stay open on a new
+     * return, in the name of whoever reported them (so an admin who raised
+     * it still can't confirm the rest).
+     */
+    private function keepOthersOpen(User $actor, PayoutReturn $confirmed, Transaction $txn): void
+    {
+        $reported = $confirmed->reported_payment_ids ?? [];
+
+        // Only one was reported: the branch may confirm another transfer
+        // instead (the customer named the wrong one), and that settles it.
+        if (count($reported) < 2) {
+            return;
+        }
+
+        $others = self::returnableTransfers($txn)->whereIn('id', $reported);
+
+        if ($others->isEmpty()) {
+            return;
+        }
+
+        $next = $this->report(PayoutReturn::create([
+            'reference' => PayoutReturn::newReference(),
+            'transaction_id' => $txn->id,
+            'partner_id' => $confirmed->partner_id,
+            'branch_id' => $confirmed->branch_id,
+            'reason' => $confirmed->reason,
+            'status' => 'requested',
+            'requested_by' => $confirmed->requested_by,
+        ]), $others);
+
+        $txn->forceFill(['return_status' => 'requested'])->save();
+
+        TransactionEvent::record($txn, 'return_requested', $txn->status, $txn->status, 'user', $confirmed->requested_by, $next->reason, ['return' => $next->reference, 'rest_of' => $confirmed->reference]);
+        AuditLog::record('payout_return.requested', $next, [], [...$next->only(['reference', 'reason', 'reported_amount']), 'rest_of' => $confirmed->reference], $actor);
     }
 
     private function open(User $actor, Transaction $txn, ?string $reason): PayoutReturn
@@ -208,6 +281,8 @@ class ManagePayoutReturn
             'transfer_utr' => $part->utr_normalized,
         ]);
         AuditLog::record('payout_return.approved', $locked, ['status' => 'requested'], ['status' => 'approved', ...$locked->only(['amount', 'returned_at', 'decision_note'])], $actor);
+
+        $this->keepOthersOpen($actor, $locked, $txn);
 
         $this->webhooks->forPayout($txn->load('partner'), 'payout.returned');
 

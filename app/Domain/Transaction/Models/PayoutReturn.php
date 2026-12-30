@@ -29,6 +29,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $returned_at when it came back per the bank (set on confirmation)
  * @property string|null $reason
  * @property string|null $proof_file_id
+ * @property list<string>|null $reported_payment_ids the transfers said not to have arrived (UX-88; null on older returns and those a branch records)
+ * @property int|null $reported_amount their total
+ * @property string|null $payout_payment_id the transfer that came back (set on confirmation)
  * @property string $status requested / approved / rejected
  * @property string $requested_by
  * @property string|null $decided_by
@@ -54,7 +57,7 @@ class PayoutReturn extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'returned_at' => 'datetime', 'decided_at' => 'datetime'];
+        return ['amount' => 'integer', 'reported_payment_ids' => 'array', 'reported_amount' => 'integer', 'returned_at' => 'datetime', 'decided_at' => 'datetime'];
     }
 
     public static function newReference(): string

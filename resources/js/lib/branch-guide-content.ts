@@ -1054,7 +1054,8 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                 items: [
                     'You get a bell alert. Open **Payments › Payout returns** (tab **Waiting for branch**).',
                     'Check your bank for the returned money.',
-                    'It came back → **Confirm**: choose which transfer came back, enter the amount and the date, attach the bank proof, then **Confirm and book**. Your branch owes that much more; the partner gets it back.',
+                    'It came back → **Confirm**: the payment that was reported is chosen already (change it if your bank shows another one), enter the amount and the date, attach the bank proof, then **Confirm and book**. Your branch owes that much more; the partner gets it back.',
+                    'More than one payment reported: confirm them one by one. After each one, the others stay in the list for you to check. **Reject** closes all that are still open.',
                     'It did not come back (the customer was paid) → **Reject** with a note, and keep your proof of payment.',
                 ],
             },

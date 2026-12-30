@@ -12,6 +12,7 @@ use App\Domain\Notification\Enums\Alert;
 use App\Domain\Partner\Models\Partner;
 use App\Domain\PaymentAccount\Enums\AccountVerification;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
+use App\Domain\Payout\Models\PayoutPayment;
 use App\Domain\Platform\Settings;
 use App\Domain\Reconciliation\Models\ReconciliationCase;
 use App\Domain\Settlement\Models\Adjustment;
@@ -429,7 +430,9 @@ class AlertDispatcher
     public function payoutReturnRequested(PayoutReturn $return, Transaction $txn, User $requester): void
     {
         $title = __('Payout :reference not received', ['reference' => $txn->reference]);
-        $body = __(':name raised :return on ₹:amount · :reason', ['name' => $requester->name, 'return' => $return->reference, 'amount' => $this->money($txn->amount), 'reason' => $return->reason ?? __('No note.')]);
+        $utrs = PayoutPayment::query()->whereIn('id', $return->reported_payment_ids ?? [])->orderBy('paid_at')->pluck('utr_normalized')->implode(', ');
+        $body = __(':name raised :return on ₹:amount · :reason', ['name' => $requester->name, 'return' => $return->reference, 'amount' => $this->money($return->reported_amount ?? $txn->amount), 'reason' => $return->reason ?? __('No note.')])
+            .($utrs === '' ? '' : ' · UTR '.$utrs);
 
         $this->alerts->send(Alert::PayoutReturnRequested, $this->alerts->recipients(Permission::ReversalsCreate, UserType::Branch, $txn->branch_id), $title, $body, Alerts::link('branch.payout-returns.index', ['txn' => $txn->id]));
         $this->alerts->send(Alert::PayoutReturnRequested, $this->alerts->recipients(Permission::ReversalsApprove, UserType::Admin, except: $requester), $title, $body, Alerts::link('admin.payout-returns.index', ['txn' => $txn->id]));

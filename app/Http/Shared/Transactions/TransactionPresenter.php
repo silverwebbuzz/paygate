@@ -220,6 +220,7 @@ class TransactionPresenter
             'utr' => $return->utr,
             'returned_at' => $return->returned_at?->toIso8601String(),
             'payout_payment_id' => $return->payout_payment_id,
+            'reported' => $return->reported_payment_ids ?? [],
             'reason' => $return->reason,
             'proof_file_id' => $return->proof_file_id,
             'requested_at' => $return->created_at?->toIso8601String(),

@@ -15,7 +15,8 @@ class ReversalCaseFigures
 {
     /**
      * Count and amount per status. A return still waiting counts at the
-     * payout amount until the branch confirms how much came back.
+     * payments reported as not received (older ones: the payout amount)
+     * until the branch confirms how much came back.
      *
      * @param  Builder<Transaction>  $transactions
      * @param  'chargeback'|'return'  $kind
@@ -24,11 +25,12 @@ class ReversalCaseFigures
     public static function for(Builder $transactions, string $kind): array
     {
         $table = $kind === 'chargeback' ? 'chargebacks' : 'payout_returns';
+        $amount = $kind === 'chargeback' ? 'c.amount, t.amount' : 'c.amount, c.reported_amount, t.amount';
         $rows = DB::table("{$table} as c")
             ->join('transactions as t', 't.id', '=', 'c.transaction_id')
             ->whereIn('c.transaction_id', $transactions->select('transactions.id'))
             ->groupBy('c.status')
-            ->selectRaw('c.status, COUNT(*) AS total, COALESCE(SUM(COALESCE(c.amount, t.amount)), 0) AS amount')
+            ->selectRaw("c.status, COUNT(*) AS total, COALESCE(SUM(COALESCE({$amount})), 0) AS amount")
             ->get()
             ->keyBy('status');
 

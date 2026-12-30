@@ -18,7 +18,7 @@ use Inertia\Inertia;
 /**
  * Payout returns on the payout lists (decided 2026-10-22):
  * - raise: Partner › Pay-out (or Admin › Transactions for it): the customer
- *   says the money never arrived;
+ *   says the money never arrived, and which of the payments (UX-88);
  * - record: Branch › Pay-out history, when the money is back in its bank;
  * - confirm / reject: the branch (or Admin) with the amount that came back,
  *   the date and the bank's proof (optional for the branch, required from Admin).
@@ -29,9 +29,15 @@ class PayoutReturnController extends Controller
     {
         Gate::authorize('raiseReturn', $transaction);
 
-        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        /** @var array{reason: string, payment_ids?: list<string>|null} $data */
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+            // Which payments didn't arrive (optional when there is only one).
+            'payment_ids' => ['nullable', 'array', 'list', 'max:100'],
+            'payment_ids.*' => ['required', 'uuid'],
+        ]);
 
-        $return = $returns->request($this->user($request), $transaction, (string) $data['reason']);
+        $return = $returns->request($this->user($request), $transaction, $data['reason'], $data['payment_ids'] ?? []);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':reference raised on :txn; the branch will check its bank and confirm.', ['reference' => $return->reference, 'txn' => $transaction->reference])]);
 
@@ -57,7 +63,11 @@ class PayoutReturnController extends Controller
         $data = $this->confirmation($request);
         $returns->confirm($this->user($request), $payoutReturn, $data['payout_payment_id'] ?? null, Money::toPaise((string) $data['amount']), $this->returnedAt($data), $this->proof($request), $data['note'] ?? null);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':reference confirmed: booked today, the partner is notified.', ['reference' => $payoutReturn->reference])]);
+        $more = $payoutReturn->transaction()->value('return_status') === 'requested';
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $more
+            ? __(':reference confirmed: booked today, the partner is notified. Now check the other payment that was reported.', ['reference' => $payoutReturn->reference])
+            : __(':reference confirmed: booked today, the partner is notified.', ['reference' => $payoutReturn->reference])]);
 
         return back();
     }

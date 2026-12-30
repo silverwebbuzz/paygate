@@ -960,6 +960,7 @@ export const GUIDE: GuideSection[] = [
                     'If a request is rejected, nothing is booked and it can be raised again.',
                     'Deposit refunds are not used: a deposit is never refunded from PayGate.',
                     'Only one open payout return per payout at a time.',
+                    'A payout paid in 2 or more payments: when you click **Not received**, tick the payment (or payments) that did not arrive. If you tick more than one, the branch confirms them one by one; the others stay open.',
                     'Both pages filter by one or more **partners** and **branches**, and by a **date**: the deposit / payout date, the date in the bank (on the bank’s notice / statement), the day it was entered in PayGate, or the day it was approved / confirmed (booked). Period: 1h, 24h, 7 Days, 30 Days, Today … or a custom start and end; **All** by default. The figures at the top follow the filters.',
                     'When raising a chargeback, enter the date on the bank’s notice. Chargebacks raised before 24 Nov 2026 have no bank date.',
                 ],
@@ -1777,7 +1778,7 @@ export const GUIDE: GuideSection[] = [
                     ],
                     [
                         '“Partner says payout not received.”',
-                        'Check the payout’s UTR and proof. If the money came back to the branch, the partner raises a **Payout return** and the branch confirms it.',
+                        'Check the payout’s UTR and proof. If the money came back to the branch, the partner (or you, for the partner) clicks **Not received** and the branch confirms it. If it was paid in parts, tick the ones that did not arrive.',
                     ],
                     [
                         '“Partner API gives an error.”',

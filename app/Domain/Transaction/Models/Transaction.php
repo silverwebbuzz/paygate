@@ -280,7 +280,11 @@ class Transaction extends Model
      */
     public function currentReturn(): HasOne
     {
-        return $this->hasOne(PayoutReturn::class)->latest('created_at');
+        // The open one first: confirming one of several reported transfers
+        // opens the return for the others in the same second.
+        return $this->hasOne(PayoutReturn::class)
+            ->orderByRaw("CASE WHEN status = 'requested' THEN 0 ELSE 1 END")
+            ->latest('created_at');
     }
 
     /**

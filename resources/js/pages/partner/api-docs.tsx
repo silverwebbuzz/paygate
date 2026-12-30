@@ -413,7 +413,8 @@ const signature = crypto.createHmac('sha256', secret).update(toSign).digest('hex
                     amount is credited back to your balance, the fee stays
                     charged) to your payout webhook URL. If your customer says a
                     paid payout never arrived, click <b>Not received</b> on it
-                    in Pay-out: the branch checks its bank and confirms.
+                    in Pay-out (if it was paid in parts, tick the ones that
+                    didn’t arrive): the branch checks its bank and confirms.
                 </p>
                 <p>
                     <Code>GET /v1/balance</Code> returns <Code>balance</Code>,{' '}

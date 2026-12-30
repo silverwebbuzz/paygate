@@ -105,6 +105,8 @@ export type TxnPayoutReturn = {
     returned_at: string | null;
     /** The transfer that came back. */
     payout_payment_id: string | null;
+    /** Payments said not to have arrived (ids of `payments`); empty on older returns. */
+    reported: string[];
     reason: string | null;
     proof_file_id: string | null;
     requested_at: string | null;

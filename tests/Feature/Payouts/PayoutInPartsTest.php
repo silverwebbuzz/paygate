@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\BuildsPayinNetwork;
 use Tests\TestCase;
@@ -259,7 +260,7 @@ class PayoutInPartsTest extends TestCase
         $partner = fn () => $this->ledger->balance(Ledger::PARTNER_POSITION, $this->partner->id, $this->branch->id);
         $before = $partner();
 
-        $this->actingAs($this->partnerUser)->post(route('partner.payouts.return', $payout), ['reason' => 'Customer got only ₹500'])->assertSessionHasNoErrors();
+        $this->actingAs($this->partnerUser)->post(route('partner.payouts.return', $payout), ['reason' => 'Customer got only ₹500', 'payment_ids' => [$second->id]])->assertSessionHasNoErrors();
         $return = PayoutReturn::sole();
         $confirm = fn (array $overrides = []) => $this->actingAs($this->operator)->post(route('branch.payout-returns.confirm', $return), [
             'amount' => '500',
@@ -304,6 +305,72 @@ class PayoutInPartsTest extends TestCase
 
         // Both transfers came back: nothing left to return.
         $this->actingAs($this->partnerUser)->post(route('partner.payouts.return', $payout), ['reason' => 'x'])->assertSessionHasErrors('transaction');
+    }
+
+    public function test_several_payments_are_reported_at_once_and_checked_one_by_one()
+    {
+        $payout = $this->payout();
+        foreach ([20000, 30000, 50000] as $i => $amount) {
+            $this->pay($payout, $amount, '70000000000'.($i + 1))->assertSessionHasNoErrors();
+        }
+        [$a, $b, $c] = array_map(fn (string $utr) => PayoutPayment::where('utr_normalized', $utr)->sole(), ['700000000001', '700000000002', '700000000003']);
+        $partner = fn () => $this->ledger->balance(Ledger::PARTNER_POSITION, $this->partner->id, $this->branch->id);
+        $before = $partner();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        $raise = fn (?array $ids) => $this->actingAs($admin)->post(route('admin.transactions.return', $payout), ['reason' => 'Two never arrived', 'payment_ids' => $ids]);
+        $confirm = fn (User $as, PayoutReturn $return, PayoutPayment $part, string $amount) => $this->actingAs($as)->post(route($as->is($admin) ? 'admin.payout-returns.confirm' : 'branch.payout-returns.confirm', $return), [
+            'payout_payment_id' => $part->id, 'amount' => $amount,
+            'returned_at' => now()->setTimezone('Asia/Kolkata')->format('Y-m-d\TH:i'),
+            'proof' => UploadedFile::fake()->image('credit.png'),
+        ]);
+
+        // Paid in parts: which ones must be said, and they must be this payout's.
+        $raise(null)->assertSessionHasErrors('payment_ids');
+        $raise([])->assertSessionHasErrors('payment_ids');
+        $raise([$b->id, (string) Str::uuid()])->assertSessionHasErrors('payment_ids');
+        $this->assertSame(0, PayoutReturn::count());
+        $this->assertNull($payout->refresh()->return_status);
+
+        $raise([$b->id, $c->id])->assertSessionHasNoErrors();
+        $first = PayoutReturn::sole();
+        $this->assertEqualsCanonicalizing([$b->id, $c->id], $first->reported_payment_ids);
+        $this->assertSame([80000, $before], [$first->reported_amount, $partner()]);
+
+        // The branch sees which ones; the box counts those, not the whole payout.
+        $this->actingAs($this->operator)->get(route('branch.payout-returns.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('transactions.data.0.payout_return.reported', 2)
+                ->where('cases.requested', ['count' => 1, 'amount' => 80000]));
+
+        // One confirmed: booked, and the other stays open in the same name.
+        $confirm($this->operator, $first, $b, '300')->assertSessionHasNoErrors();
+        $rest = PayoutReturn::query()->where('status', 'requested')->sole();
+        $this->assertSame([[$c->id], 50000, $admin->id], [$rest->reported_payment_ids, $rest->reported_amount, $rest->requested_by]);
+        $this->assertSame(['requested', $before + 30000], [$payout->refresh()->return_status, $partner()]);
+        foreach ([[$this->operator, 'branch.payout-returns.index', true], [$admin, 'admin.payout-returns.index', false]] as [$viewer, $page, $can]) {
+            $this->actingAs($viewer)->get(route($page))->assertInertia(fn (Assert $inertia) => $inertia
+                ->where('transactions.data.0.payout_return.id', $rest->id)
+                ->where('transactions.data.0.returned_total', 30000)
+                ->where('transactions.data.0.can.return_decide', $can));
+        }
+        // The admin who raised it can't confirm the rest either.
+        $confirm($admin, $rest, $c, '500')->assertSessionHasErrors('return');
+
+        // The other never came back: rejected; the confirmed one stands.
+        $this->actingAs($this->operator)->post(route('branch.payout-returns.reject', $rest), ['note' => 'Credited to the customer'])->assertSessionHasNoErrors();
+        $this->assertSame(['approved', $before + 30000], [$payout->refresh()->return_status, $partner()]);
+
+        // Only the wrong one named: the branch confirms another, and that settles it.
+        $this->travel(1)->minutes();
+        $raise([$b->id])->assertSessionHasErrors('payment_ids');
+        $raise([$c->id])->assertSessionHasNoErrors();
+        $confirm($this->operator, PayoutReturn::query()->where('status', 'requested')->sole(), $a, '200')->assertSessionHasNoErrors();
+        $this->assertFalse(PayoutReturn::query()->where('status', 'requested')->exists());
+        $this->assertSame(['approved', $before + 50000], [$payout->refresh()->return_status, $partner()]);
+
+        // One payment left: no need to say which.
+        $raise(null)->assertSessionHasNoErrors();
+        $this->assertSame([$c->id], PayoutReturn::query()->where('status', 'requested')->sole()->reported_payment_ids);
     }
 
     public function test_the_partner_hears_of_each_part_by_webhook()
@@ -368,7 +435,7 @@ class PayoutInPartsTest extends TestCase
         $this->assertNotSame($sentDay, $payout->succeeded_at->setTimezone($india)->toDateString());
 
         // The first transfer bounced at 23:59 on its own day: that date is accepted.
-        $this->actingAs($this->partnerUser)->post(route('partner.payouts.return', $payout), ['reason' => 'Only ₹500 arrived'])->assertSessionHasNoErrors();
+        $this->actingAs($this->partnerUser)->post(route('partner.payouts.return', $payout), ['reason' => 'Only ₹500 arrived', 'payment_ids' => [$first->id]])->assertSessionHasNoErrors();
         $this->actingAs($this->operator)->post(route('branch.payout-returns.confirm', PayoutReturn::sole()), [
             'payout_payment_id' => $first->id, 'amount' => '500', 'utr' => '9100000001',
             'returned_at' => $sentDay.'T23:59',
