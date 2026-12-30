@@ -2,6 +2,7 @@ import type { InertiaLinkProps } from '@inertiajs/react';
 import {
     BookOpen,
     Code,
+    FileCheck,
     FileText,
     GitCompareArrows,
     Landmark,
@@ -15,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import admin from '@/routes/admin';
 import adminAccounts from '@/routes/admin/accounts';
 import adminBranches from '@/routes/admin/branches';
+import adminDailyStatements from '@/routes/admin/daily-statements';
 import adminMappings from '@/routes/admin/mappings';
 import adminPartners from '@/routes/admin/partners';
 import adminRoles from '@/routes/admin/roles';
@@ -22,6 +24,7 @@ import adminSettlements from '@/routes/admin/settlements';
 import adminUsers from '@/routes/admin/users';
 import branch from '@/routes/branch';
 import branchAccounts from '@/routes/branch/accounts';
+import branchDailyStatements from '@/routes/branch/daily-statements';
 import branchImports from '@/routes/branch/statement-imports';
 import branchUsers from '@/routes/branch/users';
 import partner, {
@@ -46,7 +49,8 @@ import type { UserType } from '@/types';
  * server checks again on every request).
  *
  * The three portals use the same names in the same order (client request
- * 2026-11-14): Dashboard · Bank & UPI Accounts · Payments (Deposit,
+ * 2026-11-14): Dashboard · Bank & UPI Accounts · Daily Statements (admin
+ * and branch, 2026-12-29) · Payments (Deposit,
  * Withdrawal, Chargebacks, Payout returns; admin also Refunds) · Finance
  * (“<Party> Settlement Dashboard”) · … Branch and partner have no Reports,
  * Balance or Settlement list (SectionRollout::RETIRED closes those pages).
@@ -108,6 +112,18 @@ export const PORTAL_NAV: Record<UserType, NavGroup[]> = {
                     label: 'Bank & UPI Accounts',
                     href: adminAccounts.index(),
                     permission: 'accounts.view',
+                },
+            ],
+        },
+        {
+            // The statement file of each account and date (UX-87).
+            label: 'Daily Statements',
+            icon: FileCheck,
+            items: [
+                {
+                    label: 'Daily Statements',
+                    href: adminDailyStatements.index(),
+                    permission: 'statements.view',
                 },
             ],
         },
@@ -355,6 +371,18 @@ export const PORTAL_NAV: Record<UserType, NavGroup[]> = {
                     label: 'Bank & UPI Accounts',
                     href: branchAccounts.index(),
                     permission: 'accounts.view',
+                },
+            ],
+        },
+        {
+            // The statement file of each account and date (UX-87).
+            label: 'Daily Statements',
+            icon: FileCheck,
+            items: [
+                {
+                    label: 'Daily Statements',
+                    href: branchDailyStatements.index(),
+                    permission: 'statements.view',
                 },
             ],
         },

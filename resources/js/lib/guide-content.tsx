@@ -1191,6 +1191,10 @@ export const GUIDE: GuideSection[] = [
                         'Money that goes back after a successful payment.',
                     ],
                     [
+                        'Daily Statements',
+                        'The statement file each branch uploads per account and date. Open it, then mark it **Checked** or **Wrong** (the branch sees the reason).',
+                    ],
+                    [
                         'Account › Auto A/C Statement',
                         'Coming later (automatic bank statements).',
                     ],
@@ -1298,6 +1302,11 @@ export const GUIDE: GuideSection[] = [
                         'Payments › Payout returns',
                         'Confirm money that came back',
                         '`/branch/payout-returns`',
+                    ],
+                    [
+                        'Daily Statements',
+                        'Uploads the statement file of each account, every day',
+                        '`/branch/daily-statements`',
                     ],
                     [
                         'Account › Statement History',

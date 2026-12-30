@@ -8,6 +8,7 @@ use App\Http\Shared\Accounts\AccountLogController;
 use App\Http\Shared\Audit\AuditLogController;
 use App\Http\Shared\Dashboard\DashboardController;
 use App\Http\Shared\Reconciliation\CaseController;
+use App\Http\Shared\Reconciliation\DailyStatementController;
 use App\Http\Shared\Reconciliation\ReconciliationController;
 use App\Http\Shared\Reconciliation\StatementController;
 use App\Http\Shared\Reconciliation\StatementImportController;
@@ -89,6 +90,11 @@ Route::controller(StatementExtensionController::class)->prefix('statements/exten
     Route::post('lines/{line}/approve', 'approve')->name('approve');
     Route::post('lines/{line}/skip', 'skip')->name('skip');
     Route::delete('lines/{line}', 'destroy')->name('destroy');
+});
+// Daily Statements: the bank's statement file of each account and date, for Admin to check (UX-87).
+Route::controller(DailyStatementController::class)->prefix('daily-statements')->name('daily-statements.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->middleware('throttle:60,1')->name('store');
 });
 Route::controller(CaseController::class)->prefix('unsettled')->name('cases.')->group(function () {
     Route::get('/', 'index')->name('index');

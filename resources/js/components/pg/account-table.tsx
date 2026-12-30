@@ -333,7 +333,7 @@ function detailedColumns(
                       header: '',
                       align: 'right' as const,
                       cell: (a: AccountRow) => (
-                          <div className="flex justify-end gap-1.5">
+                          <div className="flex min-w-[230px] flex-wrap justify-end gap-1.5">
                               {actions(a)}
                           </div>
                       ),

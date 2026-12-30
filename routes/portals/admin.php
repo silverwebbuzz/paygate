@@ -25,6 +25,7 @@ use App\Http\Shared\Accounts\AccountLogController;
 use App\Http\Shared\Audit\AuditLogController;
 use App\Http\Shared\Dashboard\DashboardController;
 use App\Http\Shared\Reconciliation\CaseController;
+use App\Http\Shared\Reconciliation\DailyStatementController;
 use App\Http\Shared\Reconciliation\ReconciliationController;
 use App\Http\Shared\Reconciliation\StatementController;
 use App\Http\Shared\Reconciliation\StatementImportController;
@@ -216,6 +217,12 @@ Route::controller(MappingController::class)->prefix('mappings')->name('mappings.
     Route::get('by-branch', 'byBranch')->name('by-branch');
     Route::put('by-branch', 'updateByBranch')->name('by-branch.update');
     Route::put('{mapping}', 'update')->name('update');
+});
+
+// Daily Statements: the statement files branches upload, per account and date (UX-87).
+Route::controller(DailyStatementController::class)->prefix('daily-statements')->name('daily-statements.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::put('{dailyStatement}/check', 'check')->name('check');
 });
 
 // Bank & UPI accounts of all branches (verification).

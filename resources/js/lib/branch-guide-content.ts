@@ -3,6 +3,7 @@ import {
     ArrowDownToLine,
     ArrowUpFromLine,
     Bell,
+    FileCheck,
     FileSearch,
     FileSpreadsheet,
     HelpCircle,
@@ -209,6 +210,10 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                         'All withdrawals, **Manual Payout** (pay customers), UTR Reconciliation.',
                     ],
                     [
+                        'Daily Statements',
+                        'Upload the bank’s statement file of each account, every day.',
+                    ],
+                    [
                         'Payments › Chargebacks',
                         'Deposits the customer’s bank took back.',
                     ],
@@ -351,6 +356,42 @@ export const BRANCH_GUIDE: BranchGuideSection[] = [
                 ],
             },
             shot('34-account-log', 'Account log: the history of every change.'),
+        ],
+    },
+
+    {
+        id: 'daily-statements',
+        group: 'Bank & UPI accounts',
+        title: 'Upload the daily bank statement',
+        icon: FileCheck,
+        who: 'everyone',
+        summary:
+            'Every day, upload the bank’s statement file of each account. Admin checks it.',
+        blocks: [
+            shot(
+                '45-daily-statements',
+                'Daily Statements: one date, all your accounts.',
+            ),
+            {
+                kind: 'steps',
+                items: [
+                    'Open **Daily Statements**. It opens on **yesterday**, because that day is complete. Choose another date if you missed one.',
+                    'Click **Upload** on an account that says **Pending**.',
+                    'Choose the file: **PDF, Excel or CSV, up to 10 MB**. Add a note if needed and click **Upload**.',
+                    'It shows **Uploaded**. When Admin has looked at it, it shows **Checked**.',
+                    'If it shows **Wrong**, read the reason below it, click **Replace** and upload the right file.',
+                ],
+            },
+            {
+                kind: 'points',
+                items: [
+                    'You can also click **Upload statement** on an account in **Bank & UPI Accounts**.',
+                    'A file can’t be deleted. **Replace** keeps the old file under **older files**.',
+                    'A **Checked** file can’t be replaced. Ask Admin to mark it Wrong first.',
+                    'Accounts that are switched off are listed, but not counted as Pending.',
+                    'This file does **not** approve any deposit. To add bank lines, use **Manual Entry**.',
+                ],
+            },
         ],
     },
 

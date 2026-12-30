@@ -68,6 +68,10 @@ const STATUSES: Record<string, StatusStyle> = {
     partially_settled: { label: 'Partially settled', tone: 'wn', icon: '◑' },
     settled: { label: 'Settled', tone: 'ok', icon: '✓' },
     disputed: { label: 'Disputed', tone: 'er', icon: '!' },
+    // daily statements
+    uploaded: { label: 'Uploaded', tone: 'in', icon: '↑' },
+    checked: { label: 'Checked', tone: 'ok', icon: '✓' },
+    wrong: { label: 'Wrong', tone: 'er', icon: '✕' },
     // webhooks
     pending: { label: 'Pending', tone: 'wn', icon: '◷' },
     retrying: { label: 'Retrying', tone: 'hd', icon: '↻' },

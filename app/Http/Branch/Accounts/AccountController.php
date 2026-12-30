@@ -10,6 +10,7 @@ use App\Domain\PaymentAccount\Actions\SavePaymentAccount;
 use App\Domain\PaymentAccount\Enums\AccountStatus;
 use App\Domain\PaymentAccount\Enums\AccountVerification;
 use App\Domain\PaymentAccount\Models\PaymentAccount;
+use App\Domain\Platform\SectionRollout;
 use App\Http\Controller;
 use App\Http\Shared\Accounts\AccountPresenter;
 use App\Http\Shared\Accounts\PauseInput;
@@ -28,7 +29,7 @@ use Inertia\Response;
  */
 class AccountController extends Controller
 {
-    public function index(Request $request, AccountPresenter $presenter): Response
+    public function index(Request $request, AccountPresenter $presenter, SectionRollout $rollout): Response
     {
         Gate::authorize('accounts.view');
 
@@ -45,7 +46,11 @@ class AccountController extends Controller
                 'deposit_max_amount' => Money::toRupees($branch->deposit_max_amount),
             ],
             'accounts' => $presenter->rows($branch->paymentAccounts()->notDeleted()->with('branch')->orderBy('label')->get(), $actor),
-            'can' => ['create' => $actor->can('accounts.create')],
+            'can' => [
+                'create' => $actor->can('accounts.create'),
+                // Shortcut to Daily Statements (UX-87).
+                'upload_statement' => $actor->can('statements.create') && $rollout->allows($actor, '/branch/daily-statements'),
+            ],
         ]);
     }
 

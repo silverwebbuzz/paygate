@@ -38,6 +38,9 @@ class SectionRollout
             'Bank & UPI Accounts' => [
                 'accounts' => ['label' => 'Bank & UPI Accounts', 'paths' => ['/admin/accounts']],
             ],
+            'Daily Statements' => [
+                'daily_statements' => ['label' => 'Daily Statements', 'paths' => ['/admin/daily-statements']],
+            ],
             // Payments › Deposit and › Withdrawal are pages of tabs (PaymentHub);
             // each tab stays its own item here, so it opens on its own.
             'Payments › Deposit' => [
@@ -86,6 +89,9 @@ class SectionRollout
         'branch' => [
             'Bank & UPI Accounts' => [
                 'accounts' => ['label' => 'Bank & UPI Accounts', 'paths' => ['/branch/accounts']],
+            ],
+            'Daily Statements' => [
+                'daily_statements' => ['label' => 'Daily Statements', 'paths' => ['/branch/daily-statements']],
             ],
             'Payments › Deposit' => [
                 'payins' => ['label' => 'All deposits (Pay-in History)', 'paths' => ['/branch/payins']],

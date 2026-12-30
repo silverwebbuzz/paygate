@@ -8,6 +8,7 @@ import { AccountTable } from '@/components/pg/account-table';
 import { PgButton } from '@/components/pg/button';
 import { Panel } from '@/components/pg/data-table';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
+import { DailyStatementUpload } from '@/components/pg/daily-statement-upload';
 import { PageHeader } from '@/components/pg/page-header';
 import { PauseHelp } from '@/components/pg/pause-dialog';
 import { useAutoRefresh } from '@/hooks/use-auto-refresh';
@@ -23,15 +24,19 @@ type Props = {
         deposit_max_amount: string | null;
     };
     accounts: AccountRow[];
-    can: { create: boolean };
+    can: { create: boolean; upload_statement: boolean };
 };
 
 export default function BranchAccounts({ branch, accounts, can }: Props) {
     const [editing, setEditing] = useState<AccountRow | 'new' | null>(null);
 
+    const [uploading, setUploading] = useState<AccountRow | null>(null);
+
     // Live page: verification, status and today's usage update without a
     // reload. Paused while the add/edit form is open or the tab is hidden.
-    useAutoRefresh(['accounts'], { paused: editing !== null });
+    useAutoRefresh(['accounts'], {
+        paused: editing !== null || uploading !== null,
+    });
     const count = (status: string) =>
         accounts.filter((account) => account.status === status).length;
     const countVerification = (verification: string) =>
@@ -118,6 +123,15 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
                                 pauseUrl={accountsRoutes.pause(account.id).url}
                                 onEdit={() => setEditing(account)}
                             />
+                            {can.upload_statement &&
+                                account.verification === 'verified' && (
+                                    <PgButton
+                                        className="h-7 text-xs"
+                                        onClick={() => setUploading(account)}
+                                    >
+                                        Upload statement
+                                    </PgButton>
+                                )}
                             <Link
                                 href={
                                     accountsRoutes.logs.index({
@@ -132,6 +146,13 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
                     )}
                 />
             </Panel>
+
+            {uploading && (
+                <DailyStatementUpload
+                    account={uploading}
+                    onClose={() => setUploading(null)}
+                />
+            )}
 
             {editing !== null && (
                 <AccountFormDialog

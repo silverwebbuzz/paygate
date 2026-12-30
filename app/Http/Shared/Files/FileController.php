@@ -7,6 +7,7 @@ use App\Domain\Core\Identity\Enums\UserType;
 use App\Domain\Core\Identity\Models\User;
 use App\Domain\Payout\Models\PayoutPayment;
 use App\Domain\Platform\Models\StoredFile;
+use App\Domain\Reconciliation\Models\DailyStatement;
 use App\Domain\Reconciliation\Models\StatementImport;
 use App\Domain\Reporting\Models\ReportExport;
 use App\Domain\Reporting\ReportCatalog;
@@ -54,6 +55,10 @@ class FileController extends Controller
             $owner instanceof StatementImport => $file->purpose === 'statement'
                 && $viewer->can('statements.view')
                 && ReconciliationScope::allows($viewer, $owner->branch_id),
+            // Daily Statements (UX-87): the same people; partners never.
+            $owner instanceof DailyStatement => $file->purpose === 'statement'
+                && $viewer->can('statements.view')
+                && ReconciliationScope::allows($viewer, $owner->branch_id),
             // Report exports: only the person who exported, while their role
             // still has that report.
             $owner instanceof ReportExport => $file->purpose === 'export'
@@ -69,11 +74,15 @@ class FileController extends Controller
 
         AuditLog::record('file.viewed', $owner, [], ['file_id' => $file->id, 'purpose' => $file->purpose], $viewer);
 
+        // Shown in the browser: proofs, and a daily statement that is a PDF.
+        $inline = in_array($file->purpose, ['payment_proof', 'chargeback_proof', 'return_proof', 'payout_proof'], true)
+            || ($owner instanceof DailyStatement && $file->mime === 'application/pdf');
+
         $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $file->original_name ?? 'file') ?? 'file';
 
         return response($contents, 200, [
             'Content-Type' => $file->mime,
-            'Content-Disposition' => (in_array($file->purpose, ['payment_proof', 'chargeback_proof', 'return_proof', 'payout_proof'], true) && $request->query('download') === null ? 'inline' : 'attachment').'; filename="'.$name.'"',
+            'Content-Disposition' => ($inline && $request->query('download') === null ? 'inline' : 'attachment').'; filename="'.$name.'"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
             // A PDF needs the browser's own viewer (object-src); nothing else may load.
