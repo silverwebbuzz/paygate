@@ -188,7 +188,7 @@ class CheckoutTest extends TestCase
             ->where('account.ifsc', 'HDFC0001203')
             ->where('account.upi_id', 'holder1@hdfcbank')
             ->has('account.qr_svg')
-            ->missing('account.apps'));
+            ->has('account.apps', 7));
     }
 
     public function test_the_checkout_qr_is_built_for_that_payins_amount()
@@ -210,6 +210,42 @@ class CheckoutTest extends TestCase
         $this->get($this->page($token))->assertInertia(fn (Assert $page) => $page
             ->where('payin.method', 'qr')
             ->where('account.qr_svg', fn ($svg) => is_string($svg) && str_contains($svg, '<svg')));
+    }
+
+    public function test_app_icons_open_each_app_with_the_payment_filled_in()
+    {
+        $account = $this->activeAccount();
+        [$reference, $token] = $this->createPayin(['amount' => 500000]);
+        $this->choose($token, 'upi');
+
+        $apps = collect(UpiLinks::apps($account, $this->payin($reference)))->keyBy('app');
+
+        $this->assertSame(['gpay', 'phonepe', 'paytm', 'bhim', 'cred', 'amazonpay', 'mobikwik'], $apps->keys()->all());
+
+        foreach ($apps as $key => $app) {
+            $this->assertFileExists(public_path("images/checkout/apps/{$key}.png"));
+
+            foreach ([$app['android'], $app['ios']] as $link) {
+                $this->assertStringContainsString('pa=holder1%40hdfcbank', $link);
+                $this->assertStringContainsString('am=5000.00', $link);
+                $this->assertStringContainsString('tn='.$reference, $link);
+                // A merchant reference: apps refuse it for a personal UPI ID.
+                $this->assertStringNotContainsString('tr=', $link);
+            }
+        }
+
+        $this->assertStringStartsWith('intent://pay?', $apps['phonepe']['android']);
+        $this->assertStringEndsWith('#Intent;scheme=upi;package=com.phonepe.app;end', $apps['phonepe']['android']);
+        $this->assertStringStartsWith('phonepe://pay?', $apps['phonepe']['ios']);
+    }
+
+    public function test_a_bank_only_account_has_no_app_icons()
+    {
+        $this->activeAccount(overrides: ['is_upi_enabled' => false, 'upi_id' => null, 'is_qr_enabled' => false]);
+        [, $token] = $this->createPayin();
+        $this->choose($token, 'bank_transfer');
+
+        $this->get($this->page($token))->assertInertia(fn (Assert $page) => $page->where('account.apps', []));
     }
 
     public function test_accounts_are_used_in_turn()

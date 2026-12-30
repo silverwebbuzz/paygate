@@ -19,6 +19,15 @@ import { cleanUtr } from '@/lib/utr';
 
 type Method = 'upi' | 'qr' | 'bank_transfer';
 
+/** An app icon on phones; the links are built in UpiLinks::apps. */
+type UpiApp = {
+    app: string;
+    name: string;
+    android: string;
+    ios: string;
+    app_store: string;
+};
+
 type Props = {
     /** Global Settings: support contact and published pages (G-48). */
     support: { phone: string | null };
@@ -51,6 +60,7 @@ type Props = {
         upi_name: string;
         supports: Method[];
         qr_svg: string | null;
+        apps: UpiApp[];
     } | null;
     return_url: string | null;
     /** Sent by the partner as a payment link (offline partner, no website). */
@@ -700,6 +710,7 @@ function PayView({
                             </div>
                         </div>
                     )}
+                    <UpiApps apps={account!.apps} />
                     {account!.upi_id && (
                         <>
                             <div className="overflow-hidden rounded-[14px] border border-[#E4E7EC]">
@@ -1044,6 +1055,82 @@ function DetailRow({
                     <Copy className="size-[18px]" />
                 )}
             </button>
+        </div>
+    );
+}
+
+/** The phone this page is open on; null on a computer (no apps to open). */
+function phoneType(): 'android' | 'ios' | null {
+    if (/android/i.test(navigator.userAgent)) {
+        return 'android';
+    }
+
+    const ios =
+        /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+        // An iPad calls itself a Mac, but a Mac has no touch screen.
+        (/macintosh/i.test(navigator.userAgent) &&
+            navigator.maxTouchPoints > 1);
+
+    return ios ? 'ios' : null;
+}
+
+/**
+ * Phones only: tap an icon to pay in that app, with the amount filled in. This
+ * page stays open for the UTR. A page can't know which apps are installed:
+ * Android opens Google Play for a missing one, on an iPhone we give the App
+ * Store link after the tap.
+ */
+function UpiApps({ apps }: { apps: UpiApp[] }) {
+    const [opened, setOpened] = useState<UpiApp | null>(null);
+    const phone = phoneType();
+
+    if (phone === null || apps.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="flex flex-col gap-3 rounded-[14px] border border-[#E4E7EC] p-4">
+            <div className="text-[13px] font-medium">Tap an app to pay</div>
+            <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+                {apps.map((app) => (
+                    <a
+                        key={app.app}
+                        href={app[phone]}
+                        onClick={() => setOpened(app)}
+                        className="flex flex-col items-center gap-1.5 text-center text-[11.5px] font-medium"
+                    >
+                        <img
+                            src={`/images/checkout/apps/${app.app}.png`}
+                            alt=""
+                            className="size-12 rounded-xl border border-[#E4E7EC]"
+                        />
+                        {app.name}
+                    </a>
+                ))}
+            </div>
+            {opened && (
+                <div
+                    role="status"
+                    className="text-xs leading-relaxed text-[#64748B]"
+                >
+                    After paying in {opened.name}, come back here and enter the
+                    UTR. If {opened.name} didn’t open or didn’t accept the
+                    payment, copy the UPI ID below and pay from any UPI app.
+                    {phone === 'ios' && (
+                        <>
+                            {' '}
+                            <a
+                                href={opened.app_store}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-medium text-act underline"
+                            >
+                                Get {opened.name} from the App Store
+                            </a>
+                        </>
+                    )}
+                </div>
+            )}
         </div>
     );
 }
