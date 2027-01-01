@@ -47,6 +47,19 @@ export function OrgPicker({
                 : [...selected, id],
         );
 
+    // "Select all" works on the rows on screen, so a search limits it.
+    const visibleIds = visible.map((item) => item.id);
+    const allTicked =
+        visibleIds.length > 0 &&
+        visibleIds.every((id) => selected.includes(id));
+    const someTicked = visibleIds.some((id) => selected.includes(id));
+    const toggleAll = () =>
+        onChange(
+            allTicked
+                ? selected.filter((id) => !visibleIds.includes(id))
+                : [...new Set([...selected, ...visibleIds])],
+        );
+
     if (items.length === 0) {
         return <p className="text-[13px] text-tx2">{emptyHint}</p>;
     }
@@ -63,22 +76,24 @@ export function OrgPicker({
                 <span className="text-xs text-tx3">
                     {selected.length} of {items.length} selected
                 </span>
-                <div className="flex-1" />
                 {!disabled && (
                     <>
-                        <PgButton
-                            variant="ghost"
-                            onClick={() =>
-                                onChange([
-                                    ...new Set([
-                                        ...selected,
-                                        ...visible.map((b) => b.id),
-                                    ]),
-                                ])
-                            }
-                        >
-                            Select shown
-                        </PgButton>
+                        <label className="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-ln px-3 text-[12.5px] font-medium hover:bg-sf2">
+                            <input
+                                type="checkbox"
+                                className="size-4 accent-ac"
+                                disabled={visible.length === 0}
+                                checked={allTicked}
+                                ref={(box) => {
+                                    if (box) {
+                                        box.indeterminate =
+                                            someTicked && !allTicked;
+                                    }
+                                }}
+                                onChange={toggleAll}
+                            />
+                            {term === '' ? 'Select all' : 'Select all shown'}
+                        </label>
                         <PgButton variant="ghost" onClick={() => onChange([])}>
                             Clear
                         </PgButton>
