@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { History, Plus } from 'lucide-react';
+import { History, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { AccountActions } from '@/components/pg/account-actions';
 import { AccountFormDialog } from '@/components/pg/account-form-dialog';
@@ -7,6 +7,8 @@ import type { AccountRow } from '@/components/pg/account-form-dialog';
 import { AccountTable } from '@/components/pg/account-table';
 import { PgButton } from '@/components/pg/button';
 import { Panel } from '@/components/pg/data-table';
+import { EmptyState } from '@/components/pg/empty-state';
+import { ViewTabs } from '@/components/pg/filter-bar';
 import { FigureGrid, FigureTile } from '@/components/pg/kpi-card';
 import { DailyStatementUpload } from '@/components/pg/daily-statement-upload';
 import { PageHeader } from '@/components/pg/page-header';
@@ -27,8 +29,53 @@ type Props = {
     can: { create: boolean; upload_statement: boolean };
 };
 
+const TABS = [
+    ['all', 'All'],
+    ['pending', 'Pending'],
+    ['verified', 'Verified'],
+    ['unverified', 'Unverified'],
+    ['active', 'Active'],
+    ['inactive', 'Inactive'],
+] as const;
+
+type Tab = (typeof TABS)[number][0];
+
+/** The tabs mix two fields: verification, and the on/off status. */
+const inTab = (account: AccountRow, tab: Tab) =>
+    tab === 'all' || account.verification === tab || account.status === tab;
+
+/** Any part of the name, bank, IFSC, UPI or account number. */
+const matches = (account: AccountRow, search: string) => {
+    const term = search.trim().toLowerCase();
+    // Account numbers are often typed or pasted with spaces or dashes.
+    const number = term.replace(/[\s-]+/g, '');
+
+    return (
+        term === '' ||
+        [
+            account.label,
+            account.holder,
+            account.bank_name,
+            account.ifsc,
+            account.upi_id,
+            account.upi_display_name,
+            account.upi_code,
+        ].some((value) => value?.toLowerCase().includes(term)) ||
+        (number !== '' &&
+            (account.account_number?.toLowerCase().includes(number) ?? false))
+    );
+};
+
 export default function BranchAccounts({ branch, accounts, can }: Props) {
     const [editing, setEditing] = useState<AccountRow | 'new' | null>(null);
+
+    // All of the branch's accounts are already on the page, so the tabs and
+    // the search filter them here, without a reload.
+    const [tab, setTab] = useState<Tab>('all');
+    const [search, setSearch] = useState('');
+    const visible = accounts.filter(
+        (account) => inTab(account, tab) && matches(account, search),
+    );
 
     const [uploading, setUploading] = useState<AccountRow | null>(null);
 
@@ -108,43 +155,75 @@ export default function BranchAccounts({ branch, accounts, can }: Props) {
             <PauseHelp />
 
             <Panel className="overflow-hidden">
-                <AccountTable
-                    accounts={accounts}
-                    showBranch={false}
-                    detailed
-                    empty="Add the bank accounts and UPI IDs your customers should pay into. PayGate verifies each one first."
-                    actions={(account) => (
-                        <>
-                            <AccountActions
-                                account={account}
-                                statusUrl={
-                                    accountsRoutes.status(account.id).url
-                                }
-                                pauseUrl={accountsRoutes.pause(account.id).url}
-                                onEdit={() => setEditing(account)}
-                            />
-                            {can.upload_statement &&
-                                account.verification === 'verified' && (
-                                    <PgButton
-                                        className="h-7 text-xs"
-                                        onClick={() => setUploading(account)}
-                                    >
-                                        Upload statement
-                                    </PgButton>
-                                )}
-                            <Link
-                                href={
-                                    accountsRoutes.logs.index({
-                                        query: { account: account.id },
-                                    }).url
-                                }
-                                className="inline-flex h-7 items-center rounded-[7px] border border-ln bg-sf px-3 text-xs font-medium"
-                            >
-                                Log
-                            </Link>
-                        </>
-                    )}
+                <ViewTabs
+                    views={TABS.map(([key, label]) => ({
+                        key,
+                        label,
+                        count: accounts.filter((account) => inTab(account, key))
+                            .length,
+                    }))}
+                    active={tab}
+                    onChange={(key) => setTab(key as Tab)}
                 />
+                <div className="flex flex-wrap items-center gap-2 border-b border-ln2 px-3 py-2.5">
+                    <label className="flex h-[30px] w-[320px] max-w-full items-center gap-2 rounded-[7px] border border-ln px-2.5 text-tx3 focus-within:border-ac">
+                        <Search className="size-3.5" />
+                        <input
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Search name, bank, IFSC, UPI, number"
+                            className="w-full bg-transparent text-[12.5px] text-tx outline-none placeholder:text-tx3"
+                        />
+                    </label>
+                    <div className="flex-1" />
+                    <span className="text-xs text-tx3">
+                        {visible.length} accounts
+                    </span>
+                </div>
+                {accounts.length > 0 && visible.length === 0 ? (
+                    <EmptyState
+                        title="No accounts found"
+                        description="Try another tab or clear the search."
+                    />
+                ) : (
+                    <AccountTable
+                        accounts={visible}
+                        showBranch={false}
+                        detailed
+                        empty="Add the bank accounts and UPI IDs your customers should pay into. PayGate verifies each one first."
+                        actions={(account) => (
+                            <>
+                                <AccountActions
+                                    account={account}
+                                    statusUrl={
+                                        accountsRoutes.status(account.id).url
+                                    }
+                                    pauseUrl={accountsRoutes.pause(account.id).url}
+                                    onEdit={() => setEditing(account)}
+                                />
+                                {can.upload_statement &&
+                                    account.verification === 'verified' && (
+                                        <PgButton
+                                            className="h-7 text-xs"
+                                            onClick={() => setUploading(account)}
+                                        >
+                                            Upload statement
+                                        </PgButton>
+                                    )}
+                                <Link
+                                    href={
+                                        accountsRoutes.logs.index({
+                                            query: { account: account.id },
+                                        }).url
+                                    }
+                                    className="inline-flex h-7 items-center rounded-[7px] border border-ln bg-sf px-3 text-xs font-medium"
+                                >
+                                    Log
+                                </Link>
+                            </>
+                        )}
+                    />
+                )}
             </Panel>
 
             {uploading && (
